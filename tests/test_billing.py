@@ -20,7 +20,6 @@ from app.models.billing import BillingEvent, BillingUsage, Subscription
 from app.models.user import User
 from app.services.billing import service as billing
 from app.services.billing import stripe_provider
-from app.services.billing.service import BillingLimitExceeded
 
 PASSWORD = "correct-horse-battery"
 PLANS = [
@@ -122,7 +121,7 @@ def test_configured_plans_are_returned(
     assert body["plans"][1]["limits"]["text_generation"] == 100
 
 
-def test_reserve_commit_refund_and_limit(
+def test_reserve_commit_refund_and_metering(
     billing_settings, billing_session_factory
 ):
     db = billing_session_factory()
@@ -146,13 +145,14 @@ def test_reserve_commit_refund_and_limit(
     assert row.cost == Decimal("0")
     db.close()
 
-    # A refunded/failed operation does not consume the plan allowance.
+    # Usage is metered but no longer capped by the plan.
     db = billing_session_factory()
     user = _user(db) or db.scalar(select(User).where(User.email == "ledger@example.com"))
     third = billing.reserve(db, user, "text_generation")
     billing.commit(db, third)
-    with pytest.raises(BillingLimitExceeded):
-        billing.reserve(db, user, "text_generation")
+    rows = db.scalars(select(BillingUsage)).all()
+    assert len(rows) == 3
+    assert sum(1 for item in rows if item.status == "committed") == 2
     db.close()
 
 

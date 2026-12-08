@@ -277,21 +277,6 @@ def reserve(
     if unit:
         cost_unit = unit
 
-    plan, subscription = resolve_plan(db, user.id)
-    enforce = plan is not None and (settings.billing_enabled or subscription is not None)
-    if enforce:
-        limit = plan.limit_for(operation)
-        if limit is not None and limit >= 0:
-            used = _used(db, user.id, operation, period)
-            if used + quantity > limit:
-                raise BillingLimitExceeded(
-                    f"Your plan includes {limit} {operation.replace('_', ' ')} per month "
-                    f"and {used} are already used. Upgrade to continue.",
-                    operation=operation,
-                    limit=limit,
-                    used=used,
-                )
-
     usage = BillingUsage(
         user_id=user.id,
         operation=operation,

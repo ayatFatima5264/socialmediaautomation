@@ -262,16 +262,6 @@ async def _create_run_plan(db: Session, automation: AutopilotAutomation) -> Cont
     return plan
 
 
-def _allowed_user_ids() -> list[int] | None:
-    """Numeric users in the allowlist, or None when the test sentinel is set."""
-    raw = settings.allowed_user_ids()
-    if not raw:
-        return []
-    if "*" in raw:
-        return None
-    return [int(value) for value in raw if value.isdigit()]
-
-
 def _apply_auto_publish_caps(
     db: Session,
     automation: AutopilotAutomation,
@@ -458,17 +448,10 @@ async def _execute_run(run_id: int, lease_token: str) -> None:
 
 
 async def process_due_automations() -> int:
-    """Claim and execute due rules for enabled, authorized users only.
+    """Claim and execute due rules for every user.
 
-    Disabled deployments and empty allowlists return without touching runs, so
-    they cannot create claims or activities. Unique scheduled run keys still
-    guard duplicate workers.
+    Unique scheduled run keys still guard duplicate workers.
     """
-    if not settings.autopilot_enabled:
-        return 0
-    allowed_ids = _allowed_user_ids()
-    if allowed_ids == []:
-        return 0
     now = utcnow()
     run_ids: list[tuple[int, str]] = []
     with SessionLocal() as db:
@@ -477,8 +460,6 @@ async def process_due_automations() -> int:
             .join(AutopilotAutomation, AutopilotAutomation.id == AutopilotRun.automation_id)
             .where(AutopilotRun.status == "running", AutopilotRun.started_at <= now - timedelta(minutes=15))
         )
-        if allowed_ids is not None:
-            stale_query = stale_query.where(AutopilotAutomation.user_id.in_(allowed_ids))
         stale = db.scalars(stale_query).all()
         for run in stale:
             stale_claim = db.execute(
@@ -501,8 +482,6 @@ async def process_due_automations() -> int:
             AutopilotAutomation.next_run_at.is_not(None),
             AutopilotAutomation.next_run_at <= now,
         )
-        if allowed_ids is not None:
-            due_query = due_query.where(AutopilotAutomation.user_id.in_(allowed_ids))
         due = db.scalars(due_query.order_by(AutopilotAutomation.next_run_at).limit(20)).all()
         for automation in due:
             scheduled_for = automation.next_run_at

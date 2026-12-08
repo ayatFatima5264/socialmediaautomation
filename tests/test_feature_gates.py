@@ -1,11 +1,10 @@
-"""Feature-gate regression coverage: fail closed, route contract, and caps."""
+"""Feature-gate regression coverage: open modules, opt-in modules, and caps."""
 from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
@@ -75,13 +74,12 @@ def _user(factory, email="gates@example.com") -> User:
         db.close()
 
 
-def test_production_defaults_are_disabled():
-    """Declared defaults must stay off so a fresh deployment fails closed.
+def test_opt_in_flags_keep_closed_defaults():
+    """Ads and billing still default off; implemented modules ignore the flags.
 
     The autouse ``enable_feature_gates`` fixture forces the settings *instance*
-    on for the rest of the suite, which would hide a regression in the real
-    production defaults. Asserting the class field defaults directly keeps the
-    shipped posture covered instead of masked by that fixture.
+    on for the rest of the suite, so asserting the class defaults keeps the
+    shipped posture for the still-opt-in modules covered.
     """
     fields = Settings.model_fields
     for feature in FEATURES:
@@ -90,80 +88,90 @@ def test_production_defaults_are_disabled():
     assert fields["agent_allowed_tools"].default == ""
 
 
-def test_empty_feature_allowlist_fails_closed(gate_client, monkeypatch):
-    """An enabled feature with an empty allowlist allows nobody."""
-    headers = _register(gate_client)
-    monkeypatch.setattr(settings, "analytics_enabled", True)
-    monkeypatch.setattr(settings, "feature_allowed_user_ids", "")
-    assert allowed("analytics", 1) is False
-    response = gate_client.get("/api/analytics/status", headers=headers)
-    assert response.status_code == 503
-    assert response.json() == {"error": "feature_disabled", "feature": "analytics"}
-
-
-def test_disabled_feature_returns_exact_503_contract(gate_client, gate_session_factory, monkeypatch):
+def test_implemented_features_open_without_allowlist(gate_client, gate_session_factory, monkeypatch):
+    """Implemented modules work for any authenticated user, flag or not."""
     headers = _register(gate_client)
     user = _user(gate_session_factory)
     monkeypatch.setattr(settings, "analytics_enabled", False)
+    monkeypatch.setattr(settings, "feature_allowed_user_ids", "")
+    assert allowed("analytics", user.id) is True
+    assert allowed("analytics", None) is False
     response = gate_client.get("/api/analytics/status", headers=headers)
-    assert response.status_code == 503
-    assert response.json() == {"error": "feature_disabled", "feature": "analytics"}
-
-    monkeypatch.setattr(settings, "analytics_enabled", True)
-    monkeypatch.setattr(settings, "feature_allowed_user_ids", str(user.id + 1000))
-    response = gate_client.get("/api/analytics/status", headers=headers)
-    assert response.status_code == 503
-    assert response.json()["feature"] == "analytics"
+    assert response.status_code == 200
 
 
-def test_allowlisted_user_sees_and_reaches_feature(gate_client, gate_session_factory, monkeypatch):
+def test_ads_and_billing_remain_opt_in(gate_client, gate_session_factory, monkeypatch):
     headers = _register(gate_client)
     user = _user(gate_session_factory)
-    monkeypatch.setattr(settings, "feature_allowed_user_ids", str(user.id))
+    monkeypatch.setattr(settings, "ads_enabled", False)
+    response = gate_client.get("/api/ads/campaigns", headers=headers)
+    assert response.status_code == 503
+    assert response.json() == {"error": "feature_disabled", "feature": "ads"}
+
+    monkeypatch.setattr(settings, "billing_enabled", False)
+    assert allowed("billing", user.id) is False
+
+
+def test_authenticated_user_sees_and_reaches_implemented_features(gate_client, monkeypatch):
+    headers = _register(gate_client)
+    monkeypatch.setattr(settings, "feature_allowed_user_ids", "")
+    monkeypatch.setattr(settings, "billing_enabled", False)
 
     payload = gate_client.get("/api/features", headers=headers)
     assert payload.status_code == 200
-    assert payload.json()["features"]["analytics"] is True
+    features = payload.json()["features"]
+    assert features["agent"] is True
+    assert features["analytics"] is True
+    assert features["autopilot"] is True
+    assert features["planner"] is True
+    assert features["generator"] is True
+    assert features["video_ai"] is True
+    assert features["billing"] is False
     assert gate_client.get("/api/analytics/status", headers=headers).status_code == 200
 
 
-def test_anonymous_generator_is_denied_without_test_sentinel(gate_client, gate_session_factory, monkeypatch):
-    _register(gate_client)
-    user = _user(gate_session_factory)
-    monkeypatch.setattr(settings, "feature_allowed_user_ids", str(user.id))
+def test_anonymous_generator_is_denied(gate_client, monkeypatch):
+    headers = _register(gate_client)
+    monkeypatch.setattr(settings, "feature_allowed_user_ids", "")
     blocked = gate_client.get("/api/meta")
     assert blocked.status_code == 503
     assert blocked.json() == {"error": "feature_disabled", "feature": "generator"}
-
-    monkeypatch.setattr(settings, "feature_allowed_user_ids", "*")
-    assert gate_client.get("/api/meta").status_code == 200
+    assert gate_client.get("/api/meta", headers=headers).status_code == 200
 
 
-def test_analytics_disabled_writes_no_sync_rows(gate_session_factory, gate_client, monkeypatch):
+def test_analytics_sync_runs_without_deployment_flag(gate_session_factory, gate_client, monkeypatch):
     _register(gate_client)
     user = _user(gate_session_factory)
     db = gate_session_factory()
     try:
-        db.add(
-            SocialAccount(
-                user_id=user.id,
-                platform="instagram",
-                access_token="safe-test-token",
-                account_id="gate-account",
-                status="connected",
-                scopes="instagram_content_publish",
-            )
+        account = SocialAccount(
+            user_id=user.id,
+            platform="instagram",
+            access_token="safe-test-token",
+            account_id="gate-account",
+            status="connected",
+            scopes="instagram_content_publish",
         )
+        db.add(account)
         db.commit()
+        db.refresh(account)
+        calls = []
+
+        async def fake_sync_account(db_, account_, **kwargs):
+            calls.append(account_.id)
+            return "ok"
+
+        monkeypatch.setattr(analytics_service, "sync_account", fake_sync_account)
         monkeypatch.setattr(settings, "analytics_enabled", False)
         results = asyncio.run(analytics_service.sync_user(db, user.id))
-        assert results == []
+        assert results == ["ok"]
+        assert calls == [account.id]
         assert db.scalar(select(func.count()).select_from(AnalyticsSyncRun)) == 0
     finally:
         db.close()
 
 
-def test_autopilot_disabled_claims_nothing(gate_session_factory, gate_client, monkeypatch):
+def test_autopilot_ignores_deployment_flag(gate_session_factory, gate_client, monkeypatch):
     _register(gate_client)
     user = _user(gate_session_factory)
     db = gate_session_factory()
@@ -184,29 +192,32 @@ def test_autopilot_disabled_claims_nothing(gate_session_factory, gate_client, mo
     finally:
         db.close()
 
+    async def fake_execute(run_id, lease_token):
+        return None
+
     monkeypatch.setattr("app.services.autopilot.SessionLocal", gate_session_factory)
+    monkeypatch.setattr(autopilot_service, "_execute_run", fake_execute)
     monkeypatch.setattr(settings, "autopilot_enabled", False)
-    assert asyncio.run(autopilot_service.process_due_automations()) == 0
+    assert asyncio.run(autopilot_service.process_due_automations()) == 1
     db = gate_session_factory()
     try:
-        assert db.scalar(select(func.count()).select_from(AutopilotRun)) == 0
+        assert db.scalar(select(func.count()).select_from(AutopilotRun)) == 1
     finally:
         db.close()
 
 
-def test_agent_tools_and_features_fail_closed(gate_session_factory, gate_client, monkeypatch):
+def test_agent_tools_open_for_implemented_features(gate_session_factory, gate_client, monkeypatch):
     _register(gate_client)
     user = _user(gate_session_factory)
     monkeypatch.setattr(settings, "agent_allowed_tools", "")
-    with pytest.raises(HTTPException) as exc:
-        require_agent_tool("get_context", user.id)
-    assert exc.value.status_code == 403
-
-    monkeypatch.setattr(settings, "agent_allowed_tools", "*")
     monkeypatch.setattr(settings, "planner_enabled", False)
+    require_agent_tool("get_context", user.id)
+    require_agent_tool("create_content_plan", user.id)
+
+    monkeypatch.setattr(settings, "ads_enabled", False)
     with pytest.raises(FeatureDisabled) as exc:
-        require_agent_tool("create_content_plan", user.id)
-    assert exc.value.feature == "planner"
+        require_agent_tool("launch_ad_campaign", user.id)
+    assert exc.value.feature == "ads"
 
 
 def test_autopilot_caps_hold_excess_for_review(gate_session_factory, gate_client, monkeypatch):

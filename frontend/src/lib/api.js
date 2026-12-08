@@ -28,6 +28,16 @@ export class ApiError extends Error {
 
 // Normalize FastAPI error bodies (string detail, or 422 validation arrays).
 function extractDetail(data, fallback) {
+  // Feature-gate responses use {"error": "feature_disabled", "feature": ...}
+  // instead of FastAPI's {"detail": ...}. Without this branch the toast is
+  // empty because HTTP/2 statusText is blank.
+  if (data?.error === 'feature_disabled') {
+    return data.feature
+      ? `The ${data.feature} feature is not available.`
+      : 'This feature is not available.'
+  }
+  if (typeof data?.error === 'string') return data.error
+
   const d = data?.detail
   if (!d) return fallback
   if (typeof d === 'string') return d

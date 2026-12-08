@@ -327,10 +327,11 @@ class Settings(BaseSettings):
     analytics_sync_poll_seconds: int = 3600
 
     # ---- Feature gates / staged rollout ---------------------------------
-    # Every feature is off until the deployment flag is true AND the user is
-    # listed in FEATURE_ALLOWED_USER_IDS. An empty allowlist allows nobody.
-    # The lone "*" sentinel is test-only (tests/conftest.py sets it); production
-    # must never use it.
+    # The implemented product modules (agent, analytics, autopilot, planner,
+    # video_ai, generator) are open to every authenticated user and ignore
+    # these flags. ADS_ENABLED and BILLING_ENABLED still gate their modules.
+    # FEATURE_ALLOWED_USER_IDS applies only to those opt-in modules now.
+    # The lone "*" sentinel is test-only (tests/conftest.py sets it).
     agent_enabled: bool = False
     analytics_enabled: bool = False
     autopilot_enabled: bool = False
@@ -339,7 +340,8 @@ class Settings(BaseSettings):
     generator_enabled: bool = False
     ads_enabled: bool = False
     feature_allowed_user_ids: str = ""
-    # Agent tools are also fail-closed. Accepts a JSON array or a comma list.
+    # Agent tools are open for implemented features. This value is retained for
+    # configuration compatibility but is no longer consulted.
     agent_allowed_tools: str = ""
 
     # Autopilot auto-publish caps, independent of the feature flags. Zero means

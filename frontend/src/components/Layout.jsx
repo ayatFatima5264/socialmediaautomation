@@ -30,17 +30,12 @@ const NAV = [
   { to: '/settings', label: 'Settings', icon: '⚙' },
 ]
 
-// Keep server-gated sections out of the sidebar. The backend is authoritative;
-// this only avoids showing links that would 503 or redirect.
+// Keep the still-opt-in sections out of the sidebar until they are enabled for
+// this deployment. The backend is authoritative; this only avoids showing links
+// that would 503 or redirect.
 const FEATURE_BY_PATH = {
-  '/analytics': 'analytics',
   '/billing': 'billing',
-  '/agent': 'agent',
-  '/autopilot': 'autopilot',
-  '/planner': 'planner',
-  '/generate': 'generator',
   '/ads': 'ads',
-  '/video': 'video_ai',
 }
 
 function Brand() {
@@ -149,7 +144,7 @@ function NavItems({ onNavigate }) {
 }
 
 export default function Layout() {
-  const { user, features, logout } = useAuth()
+  const { user, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -196,7 +191,6 @@ export default function Layout() {
         <button
           onClick={() => navigate('/agent')}
           className="btn btn-primary mt-6"
-          style={{ display: features?.agent ? undefined : 'none' }}
         >
           ✦ Ask Xelobot
         </button>
@@ -229,7 +223,6 @@ export default function Layout() {
             <button
               onClick={() => navigate('/agent')}
               className="btn btn-primary mt-6"
-              style={{ display: features?.agent ? undefined : 'none' }}
             >
               ✦ Ask Xelobot
             </button>

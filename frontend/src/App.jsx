@@ -136,12 +136,12 @@ export default function App() {
         }
       >
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/analytics" element={<FeatureGate feature="analytics"><Analytics /></FeatureGate>} />
+        <Route path="/analytics" element={<Analytics />} />
         <Route path="/billing" element={<FeatureGate feature="billing"><Billing /></FeatureGate>} />
-        <Route path="/agent" element={<FeatureGate feature="agent"><Agent /></FeatureGate>} />
-        <Route path="/autopilot" element={<FeatureGate feature="autopilot"><Autopilot /></FeatureGate>} />
-        <Route path="/planner" element={<FeatureGate feature="planner"><ContentPlanner /></FeatureGate>} />
-        <Route path="/generate" element={<FeatureGate feature="generator"><Generator /></FeatureGate>} />
+        <Route path="/agent" element={<Agent />} />
+        <Route path="/autopilot" element={<Autopilot />} />
+        <Route path="/planner" element={<ContentPlanner />} />
+        <Route path="/generate" element={<Generator />} />
         <Route path="/create" element={<CreatePost />} />
         <Route path="/scheduler" element={<Scheduler />} />
         <Route path="/history" element={<History />} />
@@ -162,16 +162,16 @@ export default function App() {
             ranking, so /video/create resolves to the create page and never to
             the tool placeholder. Tool slugs come from the registry in
             lib/video/tools.js; one entry there is a routed page here. */}
-        <Route path="/video" element={<FeatureGate feature="video_ai"><VideoStudio /></FeatureGate>} />
-        <Route path="/video/projects" element={<FeatureGate feature="video_ai"><VideoProjects /></FeatureGate>} />
-        <Route path="/video/projects/:id" element={<FeatureGate feature="video_ai"><VideoProjectDetail /></FeatureGate>} />
+        <Route path="/video" element={<VideoStudio />} />
+        <Route path="/video/projects" element={<VideoProjects />} />
+        <Route path="/video/projects/:id" element={<VideoProjectDetail />} />
         {/* The editor edits one project, so it hangs off the project's own
             path. /video/editor is the picker that leads here. */}
-        <Route path="/video/projects/:id/edit" element={<FeatureGate feature="video_ai"><VideoEditor /></FeatureGate>} />
-        <Route path="/video/projects/:id/export" element={<FeatureGate feature="video_ai"><ExportProject /></FeatureGate>} />
-        <Route path="/video/create" element={<FeatureGate feature="video_ai"><CreateVideo /></FeatureGate>} />
-        <Route path="/video/ai" element={<FeatureGate feature="video_ai"><AIVideo /></FeatureGate>} />
-        <Route path="/video/:slug" element={<FeatureGate feature="video_ai"><VideoToolRoute /></FeatureGate>} />
+        <Route path="/video/projects/:id/edit" element={<VideoEditor />} />
+        <Route path="/video/projects/:id/export" element={<ExportProject />} />
+        <Route path="/video/create" element={<CreateVideo />} />
+        <Route path="/video/ai" element={<AIVideo />} />
+        <Route path="/video/:slug" element={<VideoToolRoute />} />
 
         <Route path="/accounts" element={<Accounts />} />
         <Route path="/settings" element={<Settings />} />

@@ -1,16 +1,13 @@
 """Server-side feature gates.
 
-Every gated feature is disabled by default. Access requires two independent
-conditions:
+The implemented product modules — Agent, Analytics, Autopilot, Planner,
+Generator (Image AI) and Video AI — are open to every authenticated user. Their
+deployment flags and ``FEATURE_ALLOWED_USER_IDS`` are retained only for the
+modules that remain opt-in: AI Ads Studio and Billing.
 
-* the feature flag is true for the deployment, and
-* the authenticated user is named in ``FEATURE_ALLOWED_USER_IDS``.
-
-An empty allowlist fails closed and allows nobody. The single sentinel ``*`` is
-a test-only bypass wired up by ``tests/conftest.py``; production must never use
-it. Anonymous requests are denied unless that same test-only sentinel is set,
-which keeps the generator and Ads endpoints closed in production even though
-they otherwise permit anonymous use.
+Anonymous requests are denied for every gated route in production. The
+test-only sentinel ``*`` keeps the optional-auth endpoints usable in
+``tests/conftest.py``; it is never set in a real deployment.
 """
 from __future__ import annotations
 
@@ -35,6 +32,20 @@ FEATURES = (
 
 FEATURE_SET = frozenset(FEATURES)
 
+# Product modules that are implemented end-to-end and open to every
+# authenticated user. Ads and Billing stay behind deployment flags because they
+# still depend on external integrations or an explicit monetization decision.
+OPEN_FEATURES = frozenset(
+    {
+        "agent",
+        "analytics",
+        "autopilot",
+        "planner",
+        "video_ai",
+        "generator",
+    }
+)
+
 
 class FeatureDisabled(Exception):
     """Raised when a disabled or unauthorized feature is requested.
@@ -50,6 +61,13 @@ class FeatureDisabled(Exception):
 
 
 def _enabled(feature: str) -> bool:
+    """Whether a feature is enabled for this deployment.
+
+    Implemented product modules are always enabled. Only Ads and Billing still
+    honour a deployment flag.
+    """
+    if feature in OPEN_FEATURES:
+        return True
     if feature == "billing":
         return bool(settings.billing_enabled)
     return bool(getattr(settings, f"{feature}_enabled", False))
@@ -63,6 +81,12 @@ def allowed(feature: str, user_id: int | str | None) -> bool:
     """Whether ``user_id`` may use ``feature`` right now."""
     if feature not in FEATURE_SET or not _enabled(feature):
         return False
+    if feature in OPEN_FEATURES:
+        if user_id is not None:
+            return True
+        # Test-only sentinel for optional-auth endpoints. Production leaves
+        # FEATURE_ALLOWED_USER_IDS empty, so anonymous callers stay denied.
+        return "*" in _allowlist()
     allowlist = _allowlist()
     if not allowlist:
         return False
@@ -74,6 +98,12 @@ def allowed(feature: str, user_id: int | str | None) -> bool:
 
 
 def _require(feature: str, user: User | None) -> User | None:
+    if feature in OPEN_FEATURES:
+        if user is not None:
+            return user
+        if "*" in _allowlist():
+            return None
+        raise FeatureDisabled(feature)
     if not _enabled(feature):
         raise FeatureDisabled(feature)
     allowlist = _allowlist()
@@ -98,10 +128,10 @@ def require_feature(feature: str) -> Callable[..., User]:
 
 
 def require_feature_optional(feature: str) -> Callable[..., User | None]:
-    """Dependency for gated endpoints that also work anonymously.
+    """Dependency for gated endpoints that also accept anonymous callers.
 
-    The ``*`` test-only sentinel is the only way an anonymous caller is allowed,
-    so the production allowlist cannot accidentally open these routes.
+    Signed-in users are always allowed. Anonymous callers are allowed only by
+    the test-only ``*`` sentinel, so production stays authenticated.
     """
     if feature not in FEATURE_SET:  # pragma: no cover - programming error
         raise ValueError(f"Unknown feature: {feature}")
@@ -170,17 +200,20 @@ MODULE_FEATURES: dict[str, str] = {
 
 
 def tool_allowed(tool_name: str) -> bool:
-    """Whether the deployment has explicitly enabled this Agent tool."""
-    allowed_tools = settings.allowed_agent_tools()
-    return bool(allowed_tools) and ("*" in allowed_tools or tool_name in allowed_tools)
+    """Implemented Agent tools are always available.
+
+    ``AGENT_ALLOWED_TOOLS`` is no longer consulted. Tools that depend on an
+    unimplemented integration (Ads) are still blocked by the owning feature
+    check below and by the tool's own handler.
+    """
+    return True
 
 
 def require_agent_tool(tool_name: str, user_id: int | str | None) -> None:
-    """Enforce the Agent allowlist and the feature that owns a tool.
+    """Enforce the product feature that owns a tool.
 
-    Raises ``FeatureDisabled`` for a disabled product feature and a 403 for a
-    tool missing from ``AGENT_ALLOWED_TOOLS``. An empty tool allowlist fails
-    closed.
+    Implemented features pass for any authenticated user. A tool whose feature
+    is still opt-in (Ads) raises ``FeatureDisabled``.
     """
     if not tool_allowed(tool_name):
         raise HTTPException(

@@ -62,23 +62,17 @@ async def lifespan(app: FastAPI):
     # Create tables on startup (dev convenience; use migrations in production).
     init_db()
 
-    # Start the background auto-publish scheduler. Analytics sync only runs when
-    # the deployment has Analytics enabled; its service functions also check the
-    # per-user allowlist before writing anything.
+    # Start the background auto-publish scheduler and the Analytics sync loop.
+    # Both run for every user; per-user data isolation lives in the services.
     stop_event = asyncio.Event()
     task = asyncio.create_task(scheduler_loop(stop_event))
-    analytics_task = (
-        asyncio.create_task(analytics_loop(stop_event))
-        if settings.analytics_enabled
-        else None
-    )
+    analytics_task = asyncio.create_task(analytics_loop(stop_event))
     try:
         yield
     finally:
         stop_event.set()
         await task
-        if analytics_task is not None:
-            await analytics_task
+        await analytics_task
 
 
 app = FastAPI(

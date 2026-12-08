@@ -544,15 +544,10 @@ def status(db: Session, user_id: int) -> dict:
 # Background loop
 # ---------------------------------------------------------------------------
 async def analytics_loop(stop_event: asyncio.Event) -> None:
-    """Sync every authorized user's analytics on a slow cadence.
+    """Sync every user's analytics on a slow cadence.
 
-    Disabled deployments and unauthorized users are skipped without writing
-    AnalyticsSyncRun rows. Failures are logged and retried; they never stop
-    publishing.
+    Failures are logged and retried; they never stop publishing.
     """
-    if not settings.analytics_enabled:
-        logger.info("Analytics sync disabled; background loop will not start")
-        return
     interval = max(300, int(settings.analytics_sync_poll_seconds))
     while not stop_event.is_set():
         try:
