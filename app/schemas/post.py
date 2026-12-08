@@ -78,6 +78,7 @@ class PostStatus(str, Enum):
     scheduled = "scheduled"    # has a future publish time, awaiting the scheduler
     publishing = "publishing"  # being published right now (transient)
     published = "published"    # successfully published
+    simulated = "simulated"    # adapter simulated success; not live publication
     failed = "failed"          # publish attempt failed
 
 
@@ -120,6 +121,8 @@ class PostRead(BaseModel):
     published_time: datetime | None
     external_id: str | None
     error: str | None
+    publish_attempts: int = 0
+    publish_outcome_uncertain: bool = False
     # Echoed back so the UI can show what a post will publish with (e.g. the
     # Pinterest board a scheduled Pin targets).
     platform_options: dict | None = None

@@ -1,6 +1,6 @@
 """UsageEvent ORM model — what a user consumed, recorded as it happens.
 
-Video Studio is the first part of AutoSocial with a real marginal cost per
+Video Studio is the first part of Xelobot with a real marginal cost per
 action: seconds of speech synthesised, minutes of audio transcribed, CPU-minutes
 spent encoding, megabytes parked in a bucket. There is no billing system yet
 (see the honesty rules in frontend/src/config/pricing.js), and this table

@@ -189,7 +189,9 @@ async def _request(
         "Accept": "application/json",
     }
     last_error: PinterestAPIError | None = None
-    for attempt in range(1, _MAX_ATTEMPTS + 1):
+    retry_safe = method.upper() in {"GET", "HEAD", "OPTIONS"}
+    max_attempts = _MAX_ATTEMPTS if retry_safe else 1
+    for attempt in range(1, max_attempts + 1):
         try:
             async with httpx.AsyncClient(timeout=settings.ai_request_timeout) as client:
                 resp = await client.request(
@@ -197,7 +199,7 @@ async def _request(
                 )
         except httpx.HTTPError as exc:
             last_error = PinterestAPIError(f"Pinterest API request failed: {exc}")
-            if attempt < _MAX_ATTEMPTS:
+            if attempt < max_attempts:
                 await asyncio.sleep(_BACKOFF_BASE * (2 ** (attempt - 1)))
                 continue
             raise last_error
@@ -214,7 +216,7 @@ async def _request(
         error = _classify_error(resp, f"{method} {path}")
         # 5xx is transient; so is a 429 that tells us how long to wait for.
         retryable = error.is_server_error or error.is_rate_limited
-        if retryable and attempt < _MAX_ATTEMPTS:
+        if retry_safe and retryable and attempt < max_attempts:
             last_error = error
             delay = _BACKOFF_BASE * (2 ** (attempt - 1))
             if error.is_rate_limited:

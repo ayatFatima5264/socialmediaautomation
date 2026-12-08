@@ -24,11 +24,11 @@ export default function AdToolPlaceholder() {
       <div className="space-y-6 pb-4">
         <AdsPageHeader
           title="Tool not found"
-          description="That tool does not exist in AI Ads Studio."
-          backLabel="Back to AI Ads Studio"
+          description="That tool does not exist in Ads Agent."
+          backLabel="Back to Ads Agent"
         />
         <Link to={ADS_BASE_PATH} className="btn btn-primary">
-          Go to AI Ads Studio
+          Go to Ads Agent
         </Link>
       </div>
     )
@@ -44,7 +44,7 @@ export default function AdToolPlaceholder() {
       <AdsPageHeader
         title={tool.name}
         description={tool.longDescription || tool.description}
-        backLabel="AI Ads Studio"
+        backLabel="Ads Agent"
       />
 
       <div className="card overflow-hidden">
@@ -87,7 +87,7 @@ export default function AdToolPlaceholder() {
                 </Link>
               )}
               <Link to={ADS_BASE_PATH} className="btn btn-secondary btn-sm">
-                ← Back to AI Ads Studio
+                ← Back to Ads Agent
               </Link>
             </div>
           </div>

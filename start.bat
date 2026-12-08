@@ -1,17 +1,17 @@
 @echo off
-title AutoSocial AI Launcher
+title Xelobot Launcher
 cd /d "%~dp0"
 
 echo ==================================================
-echo    AutoSocial AI - launching backend + frontend
+echo    Xelobot - launching backend + frontend
 echo ==================================================
 echo.
 
 REM --- Backend (FastAPI + PostgreSQL) on http://localhost:8000 ---
-start "AutoSocial AI - Backend" cmd /k "venv\Scripts\python.exe -m uvicorn app.main:app --reload"
+start "Xelobot - Backend" cmd /k "venv\Scripts\python.exe -m uvicorn app.main:app --reload"
 
 REM --- Frontend (Vite + React) on http://localhost:5173 ---
-start "AutoSocial AI - Frontend" cmd /k "cd frontend && npm run dev"
+start "Xelobot - Frontend" cmd /k "cd frontend && npm run dev"
 
 echo Waiting for the servers to warm up...
 timeout /t 6 /nobreak >nul

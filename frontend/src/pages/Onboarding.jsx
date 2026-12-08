@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { api, ApiError } from '../lib/api'
 import ChipSelect from '../components/ChipSelect.jsx'
+import Logo from '../components/Logo.jsx'
 import Seo from '../components/Seo.jsx'
 
 // Business Onboarding Wizard — shown once to new users. Welcome → 5 questions →
@@ -75,17 +76,17 @@ export default function Onboarding() {
     return (
       <Shell>
         <div className="text-center">
-          <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-accent text-accent-contrast text-3xl">
+          <div className="mx-auto mb-5 grid h-16 w-16 place-items-center gradient-brand rounded-2xl text-3xl text-white shadow-[0_16px_34px_-16px_rgba(108,59,255,0.8)]">
             ✦
           </div>
-          <h1 className="text-2xl font-bold">Welcome to AutoSocial AI</h1>
+          <h1 className="text-2xl font-bold">Welcome to Xelobot</h1>
           <p className="mx-auto mt-3 max-w-md text-muted">
-            Let's personalize your AI experience so we can generate content that
-            better matches your business.
+            Let's give your AI social media employee the context it needs to
+            work in your voice.
           </p>
           <p className="mt-2 text-sm text-muted">This setup takes less than 2 minutes.</p>
           <button onClick={() => setStep(1)} className="btn btn-primary mt-8 w-full sm:w-auto sm:px-10">
-            Get Started
+            Meet Xelobot
           </button>
         </div>
       </Shell>
@@ -100,11 +101,11 @@ export default function Onboarding() {
           <div className="mb-4 text-5xl">🎉</div>
           <h1 className="text-2xl font-bold">You're all set!</h1>
           <p className="mx-auto mt-3 max-w-md text-muted">
-            Your business profile has been saved. AutoSocial AI will use this
-            information to generate more personalized content.
+            Your business profile is saved. Every Xelobot agent will work from
+            this context — you can change it any time in Settings.
           </p>
           <button onClick={() => navigate('/dashboard')} className="btn btn-primary mt-8 w-full sm:w-auto sm:px-10">
-            Go to Dashboard
+            Open your workspace
           </button>
         </div>
       </Shell>
@@ -180,7 +181,7 @@ export default function Onboarding() {
     3: {
       title: 'Brand Voice',
       body: (
-        <Field label="How should AutoSocial AI write for your brand?" hint="Select all that apply">
+        <Field label="How should Xelobot write for your brand?" hint="Select all that apply">
           <ChipSelect
             multi
             options={BRAND_VOICES}
@@ -255,11 +256,26 @@ export default function Onboarding() {
 
 function Shell({ children }) {
   return (
-    <div className="app-bg grid min-h-screen place-items-center p-4">
+    <div className="relative grid min-h-screen place-items-center overflow-hidden bg-page p-4">
       {/* Without this the tab keeps the prerendered 404 shell's title, since
           /onboarding is a private route and is never prerendered. */}
       <Seo />
-      <div className="card w-full max-w-xl p-8">{children}</div>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            'radial-gradient(34rem 24rem at 12% 0%, rgba(108,59,255,0.14), transparent 62%), radial-gradient(32rem 24rem at 88% 100%, rgba(37,131,255,0.14), transparent 62%)',
+        }}
+      />
+      <div className="relative w-full max-w-xl">
+        <div className="mb-6 flex justify-center">
+          <Logo size={34} />
+        </div>
+        <div className="rounded-2xl border border-line bg-surface p-8 shadow-[0_24px_60px_-30px_rgba(11,16,36,0.35)]">
+          {children}
+        </div>
+      </div>
     </div>
   )
 }

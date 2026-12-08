@@ -1,6 +1,6 @@
 # Frontend Architecture
 
-AutoSocial AI's frontend is split into **two clearly separated sections** that
+Xelobot's frontend is split into **two clearly separated sections** that
 share one design system, theme, authentication, and component library. This
 separation is the contract for all future work.
 
@@ -136,7 +136,7 @@ system and contexts, and nothing else.
 - `public/favicon.svg` — vector favicon.
 - `public/og-image.png` — 1200×630 social-share image.
 - `public/robots.txt`, `public/sitemap.xml` — update the domain if not
-  deploying to `https://autosocial.ai`, and keep the sitemap in sync with
+  deploying to `https://xelobot.com`, and keep the sitemap in sync with
   `PUBLIC_ROUTES` in `config/site.js`.
 
 ## Environment

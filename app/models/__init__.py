@@ -1,6 +1,14 @@
-"""Import all models so they register on Base.metadata."""
+﻿"""Import all models so they register on Base.metadata."""
 from app.models.ad_campaign import AdCampaign
+from app.models.agent import AgentAction, AgentAuditLog, AgentMessage, AgentSession
+from app.models.analytics import (
+    AnalyticsAccountDaily,
+    AnalyticsPostMetric,
+    AnalyticsSyncRun,
+)
+from app.models.billing import BillingEvent, BillingUsage, Subscription
 from app.models.business_profile import BusinessProfile
+from app.models.autopilot import AutopilotActivity, AutopilotAutomation, AutopilotRun
 from app.models.campaign_asset import CampaignAsset
 from app.models.contact_message import ContactMessage
 from app.models.content_plan import ContentPlan, PlannerSettings
@@ -30,9 +38,17 @@ __all__ = [
     "MediaAsset",
     "PendingConnection",
     "BusinessProfile",
+    "AutopilotAutomation",
+    "AutopilotRun",
+    "AutopilotActivity",
     "ContentPlan",
     "PlannerSettings",
     "ContactMessage",
+    # ---- Agent foundation ------------------------------------------------
+    "AgentSession",
+    "AgentMessage",
+    "AgentAction",
+    "AgentAuditLog",
     # ---- Video Studio ----------------------------------------------------
     # These tables are created by Alembic, not by create_all — see the
     # `alembic_only` note in app/database.py. They still have to be imported
@@ -48,4 +64,12 @@ __all__ = [
     "VideoProjectVersion",
     "MusicTrack",
     "UsageEvent",
+    # ---- Analytics -------------------------------------------------------
+    "AnalyticsAccountDaily",
+    "AnalyticsPostMetric",
+    "AnalyticsSyncRun",
+    # ---- Billing ---------------------------------------------------------
+    "BillingUsage",
+    "Subscription",
+    "BillingEvent",
 ]

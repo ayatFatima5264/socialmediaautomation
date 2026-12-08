@@ -7,17 +7,22 @@ import Seo from './Seo.jsx'
 
 const NAV = [
   { to: '/dashboard', label: 'Dashboard', icon: '◧', end: true },
-  { to: '/planner', label: 'Content Planner', icon: '🗓️' },
-  { to: '/generate', label: 'AI Generator', icon: '✦' },
+  { to: '/analytics', label: 'Analytics', icon: '▥' },
+  { to: '/billing', label: 'Billing & usage', icon: '$' },
+
+  { to: '/agent', label: 'Xelobot Agent', icon: '✦' },
+  { to: '/autopilot', label: 'Autopilot', icon: '↻' },
+  { to: '/planner', label: 'Planner Agent', icon: '🗓️' },
+  { to: '/generate', label: 'Generator Agent', icon: '✦' },
   // No `end`: the item stays active on /ads/product-ads and every other page
   // inside the module, which is what makes it read as a section.
-  { to: '/ads', label: 'AI Ads Studio', icon: '◈' },
+  { to: '/ads', label: 'Ads Agent', icon: '◈' },
   // Video Studio owns nine destinations, which is too many to sit flat in a
   // sidebar beside eight other top-level items. `children` makes it a section
   // that expands, and it expands automatically whenever the current route is
   // inside it — so arriving from a link never leaves the nav looking collapsed
   // while the page it points at is open.
-  { to: '/video', label: 'Video Studio', icon: '▶', children: VIDEO_NAV },
+  { to: '/video', label: 'Video Agent', icon: '▶', children: VIDEO_NAV },
   { to: '/create', label: 'Create Post', icon: '✍' },
   { to: '/scheduler', label: 'Scheduler', icon: '◷' },
   { to: '/history', label: 'Post History', icon: '≡' },
@@ -25,14 +30,28 @@ const NAV = [
   { to: '/settings', label: 'Settings', icon: '⚙' },
 ]
 
+// Keep server-gated sections out of the sidebar. The backend is authoritative;
+// this only avoids showing links that would 503 or redirect.
+const FEATURE_BY_PATH = {
+  '/analytics': 'analytics',
+  '/billing': 'billing',
+  '/agent': 'agent',
+  '/autopilot': 'autopilot',
+  '/planner': 'planner',
+  '/generate': 'generator',
+  '/ads': 'ads',
+  '/video': 'video_ai',
+}
+
 function Brand() {
+  // The supplied logo is a wide lockup that includes the Xelobot wordmark, so
+  // it is shown on its own rather than beside a second copy of the name. The
+  // white chip keeps the dark navy logo legible on the navy sidebar.
   return (
-    <Link to="/dashboard" className="flex items-center gap-2 px-2">
-      <Logo size={36} className="shrink-0" />
-      <div className="min-w-0">
-        <div className="truncate text-sm font-bold leading-tight text-body">AutoSocial AI</div>
-        <div className="truncate text-xs text-muted">AI Post Studio</div>
-      </div>
+    <Link to="/dashboard" className="flex items-center px-2">
+      <span className="brand-chip inline-flex items-center rounded-xl px-3 py-2 shadow-sm ring-1 ring-white/10">
+        <Logo size={26} className="shrink-0" />
+      </span>
     </Link>
   )
 }
@@ -77,7 +96,7 @@ function NavSection({ item, onNavigate }) {
       {open && (
         // The rail is what says "these belong to the item above" without
         // indenting so far that the labels lose their left edge.
-        <div className="mt-1 ml-[1.65rem] flex flex-col gap-0.5 border-l border-line pl-2">
+        <div className="mt-1 ml-[1.65rem] flex flex-col gap-0.5 border-l border-white/10 pl-2">
           {item.children.map((child) => (
             <NavLink
               key={child.to}
@@ -87,8 +106,8 @@ function NavSection({ item, onNavigate }) {
               className={({ isActive }) =>
                 `rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
                   isActive
-                    ? 'bg-accent-soft text-accent'
-                    : 'text-muted hover:bg-inset hover:text-body'
+                    ? 'bg-accent-soft text-white'
+                    : 'text-white/55 hover:bg-white/10 hover:text-white'
                 }`
               }
             >
@@ -102,9 +121,14 @@ function NavSection({ item, onNavigate }) {
 }
 
 function NavItems({ onNavigate }) {
+  const { features } = useAuth()
+  const visible = NAV.filter((item) => {
+    const feature = FEATURE_BY_PATH[item.to]
+    return !feature || Boolean(features?.[feature])
+  })
   return (
     <nav className="flex flex-col gap-1">
-      {NAV.map((item) =>
+      {visible.map((item) =>
         item.children ? (
           <NavSection key={item.to} item={item} onNavigate={onNavigate} />
         ) : (
@@ -125,7 +149,7 @@ function NavItems({ onNavigate }) {
 }
 
 export default function Layout() {
-  const { user, logout } = useAuth()
+  const { user, features, logout } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -164,17 +188,21 @@ export default function Layout() {
       {/* ---- Desktop sidebar ---------------------------------------- */}
       {/* h-full for the same reason as the shell above — a 100vh sidebar inside
           a shorter shell is what pushed the nav out of view. */}
-      <aside className="sticky top-0 hidden h-full w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-sidebar p-4 md:flex">
+      <aside className="app-sidebar sticky top-0 hidden h-full w-64 shrink-0 flex-col overflow-y-auto border-r border-white/10 p-4 md:flex">
         <div className="mb-8">
           <Brand />
         </div>
         <NavItems />
-        <button onClick={() => navigate('/generate')} className="btn btn-primary mt-6">
-          ✦ Create Post
+        <button
+          onClick={() => navigate('/agent')}
+          className="btn btn-primary mt-6"
+          style={{ display: features?.agent ? undefined : 'none' }}
+        >
+          ✦ Ask Xelobot
         </button>
-        <div className="mt-auto px-2 pt-4 text-xs text-muted">
+        <div className="mt-auto px-2 pt-4 text-xs text-white/40">
           Signed in as
-          <div className="truncate font-medium text-body">{user?.email}</div>
+          <div className="truncate font-medium text-white/80">{user?.email}</div>
         </div>
       </aside>
 
@@ -186,12 +214,12 @@ export default function Layout() {
             onClick={() => setDrawerOpen(false)}
             aria-hidden
           />
-          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col border-r border-line bg-sidebar p-4 shadow-xl">
-            <div className="mb-6 flex items-center justify-between">
+          <aside className="app-sidebar absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col border-r border-white/10 p-4 shadow-xl">
+            <div className="mb-6 flex items-center justify-between gap-2">
               <Brand />
               <button
                 onClick={() => setDrawerOpen(false)}
-                className="btn btn-ghost btn-sm"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/20 text-sm text-white transition hover:bg-white/10"
                 aria-label="Close menu"
               >
                 ✕
@@ -199,14 +227,15 @@ export default function Layout() {
             </div>
             <NavItems onNavigate={() => setDrawerOpen(false)} />
             <button
-              onClick={() => navigate('/generate')}
+              onClick={() => navigate('/agent')}
               className="btn btn-primary mt-6"
+              style={{ display: features?.agent ? undefined : 'none' }}
             >
-              ✦ Create Post
+              ✦ Ask Xelobot
             </button>
-            <div className="mt-auto px-2 pt-4 text-xs text-muted">
+            <div className="mt-auto px-2 pt-4 text-xs text-white/40">
               Signed in as
-              <div className="truncate font-medium text-body">{user?.email}</div>
+              <div className="truncate font-medium text-white/80">{user?.email}</div>
             </div>
           </aside>
         </div>
@@ -215,7 +244,7 @@ export default function Layout() {
       {/* ---- Main column -------------------------------------------- */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-sidebar px-3 py-3 sm:gap-3 sm:px-4 md:px-6">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-surface/90 px-3 py-3 backdrop-blur-xl sm:gap-3 sm:px-4 md:px-6">
           <button
             onClick={() => setDrawerOpen(true)}
             className="btn btn-ghost btn-sm shrink-0 md:hidden"
@@ -232,10 +261,10 @@ export default function Layout() {
 
           <div className="ml-auto flex items-center gap-2">
             <button
-              onClick={() => navigate('/generate')}
+              onClick={() => navigate('/agent')}
               className="btn btn-primary btn-sm hidden shrink-0 sm:inline-flex"
             >
-              ✦ Create
+              ✦ Ask
             </button>
             <div className="relative shrink-0">
               <button

@@ -191,4 +191,4 @@ Use AI for the hooks, the structure, the formatting, and the repurposing. Supply
 
 That combination produces posts that travel — and it takes about forty-five minutes a week.
 
-**Want to keep the rhythm without the admin?** [Try AutoSocial AI free](/register) — draft, adapt, and schedule your LinkedIn content alongside every other network, with a review step before anything publishes. No credit card required. See the [features page](/features) for details.
+**Want to keep the rhythm without the admin?** [Try Xelobot free](/register) — draft, adapt, and schedule your LinkedIn content alongside every other network, with a review step before anything publishes. No credit card required. See the [features page](/features) for details.

@@ -72,6 +72,12 @@ class Post(Base):
     external_id: Mapped[str | None] = mapped_column(String(255), default=None)
     error: Mapped[str | None] = mapped_column(Text, default=None)
 
+    # A committed claim excludes concurrent scheduler/API workers. An expired
+    # claim becomes an uncertain failure and is never retried automatically.
+    publish_attempts: Mapped[int] = mapped_column(default=0, nullable=False)
+    publishing_started_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    publish_outcome_uncertain: Mapped[bool] = mapped_column(default=False, nullable=False)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

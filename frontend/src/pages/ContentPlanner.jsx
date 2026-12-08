@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../lib/api'
 import { downloadImage, loadFirstAvailable } from '../lib/imageLoader'
 import { useToast } from '../context/ToastContext.jsx'
 import ChipSelect from '../components/ChipSelect.jsx'
 import HelpTip from '../components/HelpTip.jsx'
+import AgentPanel from '../components/agent/AgentPanel.jsx'
 // The AI Generator's image studio, reused wholesale — same pipeline, same
 // template library, same editor, same brand kit.
 import useImageStudio, {
@@ -32,7 +33,7 @@ import {
 // of the Generate step.
 const STEPS = [
   { key: 'setup', label: 'Preferences' },
-  { key: 'strategy', label: 'AI Strategy' },
+  { key: 'strategy', label: 'Strategy' },
   { key: 'generate', label: 'Generate' },
   { key: 'review', label: 'Review & Schedule' },
   { key: 'done', label: 'Done' },
@@ -89,17 +90,27 @@ function toLocalInput(iso) {
 
 export default function ContentPlanner() {
   const toast = useToast()
+  const [searchParams] = useSearchParams()
   const [mode, setMode] = useState('hub') // hub | setup | strategy | generating | review | done
   const [plan, setPlan] = useState(null)
   const [settings, setSettings] = useState(null)
   const [plans, setPlans] = useState([])
   const [showSettings, setShowSettings] = useState(false)
+  const [showPlannerAgent, setShowPlannerAgent] = useState(false)
 
   const reloadHub = () => {
     api.listPlans().then(setPlans).catch(() => {})
     api.plannerSettings().then(setSettings).catch(() => {})
   }
   useEffect(reloadHub, [])
+  useEffect(() => {
+    const planId = searchParams.get('plan')
+    if (!planId) return
+    api.getPlan(planId).then((loaded) => {
+      setPlan(loaded)
+      setMode(loaded.status === 'strategy' ? 'strategy' : loaded.status === 'generating' ? 'generating' : 'review')
+    }).catch(() => toast.error('Could not open this content plan'))
+  }, [searchParams, toast])
 
   async function startQuick() {
     if (!settings?.default_platforms?.length) {
@@ -123,9 +134,9 @@ export default function ContentPlanner() {
       {/* Header */}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h1 className="flex items-center gap-2 text-lg font-bold">
-          <span>🗓️</span> AI Content Planner
-          <HelpTip label="About the Content Planner">
-            Let AI plan, write, and schedule your entire content calendar.
+          <span>🗓️</span> Planner Agent
+          <HelpTip label="About the Planner Agent">
+            Tell Xelobot how far ahead to plan and it writes, schedules and lays out your content for review.
           </HelpTip>
         </h1>
         <div className="ml-auto flex gap-2">
@@ -141,6 +152,45 @@ export default function ContentPlanner() {
       </div>
 
       {mode !== 'hub' && <StepRail current={stepIndex} />}
+
+      <div className="mb-6">
+        {mode !== 'hub' && (
+          <div className="mb-3 flex items-center justify-between rounded-xl border border-line bg-surface px-4 py-3">
+            <div>
+              <div className="text-sm font-semibold text-body">Want to change this plan?</div>
+              <div className="text-xs text-muted">Ask the Planner Agent to update posts or the schedule.</div>
+            </div>
+            <button
+              type="button"
+              aria-expanded={showPlannerAgent}
+              onClick={() => setShowPlannerAgent((visible) => !visible)}
+              className="btn btn-secondary btn-sm"
+            >
+              {showPlannerAgent ? 'Hide agent' : 'Ask the agent'}
+            </button>
+          </div>
+        )}
+        <div hidden={mode !== 'hub' && !showPlannerAgent}>
+          <AgentPanel
+            module="planner"
+            title="Planner Agent"
+            initialPrompt=""
+            onActionComplete={(res) => {
+              setShowPlannerAgent(true)
+              reloadHub()
+              const planId = res?.action?.result?.plan_id || res?.context?.plan_id
+              if (planId) {
+                api.getPlan(planId).then((p) => {
+                  setPlan(p)
+                  if (['strategy','generating','ready','scheduled','failed'].includes(p.status)) {
+                    setMode(p.status === 'strategy' ? 'strategy' : p.status === 'generating' ? 'generating' : 'review')
+                  }
+                }).catch(() => {})
+              }
+            }}
+          />
+        </div>
+      </div>
 
       {mode === 'hub' && (
         <Hub
@@ -220,12 +270,12 @@ function StepRail({ current }) {
                 active
                   ? 'border-accent bg-accent-soft text-accent'
                   : done
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-600'
+                    ? 'border-sky-500/40 bg-sky-500/10 text-sky-600'
                     : 'border-line text-muted'
               }`}
             >
               <span className={`grid h-5 w-5 place-items-center rounded-full text-xs ${
-                active ? 'bg-accent text-accent-contrast' : done ? 'bg-emerald-500 text-white' : 'bg-inset text-muted'
+                active ? 'bg-accent text-accent-contrast' : done ? 'bg-sky-500 text-white' : 'bg-inset text-muted'
               }`}>
                 {done ? '✓' : i + 1}
               </span>
@@ -244,7 +294,9 @@ function Hub({ plans, settings, onQuick, onAdvanced, onOpenPlan, onDeletePlan })
   const hasDefaults = settings?.default_platforms?.length > 0
   return (
     <div className="space-y-8">
-      <div className="grid gap-5 md:grid-cols-2">
+      <details className="rounded-xl border border-line bg-surface px-4">
+        <summary className="cursor-pointer py-3 text-sm font-semibold text-body">More planner options</summary>
+      <div className="grid gap-5 pb-4 md:grid-cols-2">
         <button
           onClick={onQuick}
           className="card group p-7 text-left transition hover:-translate-y-0.5 hover:border-accent"
@@ -268,13 +320,14 @@ function Hub({ plans, settings, onQuick, onAdvanced, onOpenPlan, onDeletePlan })
           <h2 className="text-lg font-bold">Advanced Planner</h2>
           <p className="mt-1 text-sm text-muted">
             Open the full wizard to customize duration, frequency, platforms,
-            goals, and content mix before AI builds your calendar.
+            goals, and content mix before Xelobot builds your calendar.
           </p>
           <span className="mt-4 inline-block text-sm font-semibold text-accent">
             Open wizard →
           </span>
         </button>
       </div>
+      </details>
 
       <div>
         <h3 className="mb-3 text-sm font-semibold text-muted">
@@ -282,7 +335,7 @@ function Hub({ plans, settings, onQuick, onAdvanced, onOpenPlan, onDeletePlan })
         </h3>
         {plans.length === 0 ? (
           <div className="card p-8 text-center text-sm text-muted">
-            No plans yet. Start with Quick Generate or the Advanced Planner above.
+            No plans yet. Tell the Planner Agent what you want to plan.
           </div>
         ) : (
           <div className="space-y-2">
@@ -320,7 +373,7 @@ function PlanStatusBadge({ status }) {
     strategy: 'bg-slate-500/15 text-slate-500',
     generating: 'bg-sky-500/15 text-sky-600',
     ready: 'bg-amber-500/15 text-amber-600',
-    scheduled: 'bg-emerald-500/15 text-emerald-600',
+    scheduled: 'bg-sky-500/15 text-sky-600',
     failed: 'bg-rose-500/15 text-rose-600',
   }
   const label = { strategy: 'Draft', generating: 'Generating', ready: 'Ready to review', scheduled: 'Scheduled', failed: 'Failed' }
@@ -368,7 +421,7 @@ function SetupStep({ settings, onCancel, onCreated }) {
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="space-y-6 lg:col-span-2">
-        <Section title="Planning period" hint="How far ahead should AI plan?">
+        <Section title="Planning period" hint="How far ahead should Xelobot plan?">
           <div className="grid gap-3 sm:grid-cols-3">
             {PLANNER_DURATIONS.map((d) => (
               <SelectCard key={d.value} active={form.duration_days === d.value} onClick={() => set({ duration_days: d.value })} title={d.label} hint={d.hint} />
@@ -411,7 +464,7 @@ function SetupStep({ settings, onCancel, onCreated }) {
           <ChipSelect multi options={PLANNER_GOALS} value={form.goals} onChange={(v) => set({ goals: v })} />
         </Section>
 
-        <Section title="Preferred content mix" hint="AI balances these across the plan">
+        <Section title="Preferred content mix" hint="Xelobot balances these across the plan">
           <ChipSelect multi options={PLANNER_CONTENT_TYPES} value={form.content_mix} onChange={(v) => set({ content_mix: v })} />
         </Section>
 
@@ -434,11 +487,11 @@ function SetupStep({ settings, onCancel, onCreated }) {
           </dl>
           <div className="mt-6 flex flex-col gap-2">
             <button onClick={submit} disabled={busy} className="btn btn-primary">
-              {busy ? 'Building strategy…' : 'Create AI strategy →'}
+              {busy ? 'Building strategy…' : 'Create strategy →'}
             </button>
             <button onClick={onCancel} className="btn btn-ghost">Cancel</button>
           </div>
-          <p className="mt-3 text-center text-xs text-muted">AI proposes a calendar next — you review before anything is written.</p>
+          <p className="mt-3 text-center text-xs text-muted">Xelobot proposes a calendar next — you review before anything is written.</p>
         </div>
       </div>
     </div>
@@ -497,7 +550,7 @@ function StrategyStep({ plan, setPlan, onBack, onGenerated }) {
       {/* AI Marketing Manager: plan theme + rationale + content mix */}
       <div className="card mb-5 overflow-hidden p-5">
         <div className="text-xs font-semibold uppercase tracking-wide text-accent">
-          Your AI content strategy
+          Your content strategy
         </div>
         <h2 className="mt-1 text-xl font-bold">{plan.theme || 'Balanced content plan'}</h2>
         {plan.summary && (
@@ -510,7 +563,7 @@ function StrategyStep({ plan, setPlan, onBack, onGenerated }) {
         <div>
           <h2 className="text-lg font-bold">Content calendar</h2>
           <p className="text-sm text-muted">
-            {plan.topics.length} topics · edit, regenerate, or add before AI writes the posts.
+            {plan.topics.length} topics · edit, regenerate, or add before Xelobot writes the posts.
           </p>
         </div>
         <button onClick={addTopic} className="btn btn-ghost btn-sm ml-auto">+ Add topic</button>
@@ -548,7 +601,7 @@ function StrategyStep({ plan, setPlan, onBack, onGenerated }) {
             onChange={(e) => setWithImages(e.target.checked)}
             className="h-4 w-4 accent-accent"
           />
-          <span className="font-medium">🖼 Generate AI images</span>
+          <span className="font-medium">🖼 Generate images</span>
           <span className="text-xs text-muted">one visual per post</span>
         </label>
         <div className="ml-auto flex gap-2">
@@ -616,7 +669,7 @@ function GeneratingStep({ planId, onReady }) {
         <div className="mx-auto mb-5 grid h-16 w-16 animate-pulse place-items-center rounded-2xl bg-accent text-3xl text-accent-contrast">✦</div>
         <h2 className="text-xl font-bold">Writing your content…</h2>
         <p className="mt-2 text-sm text-muted">
-          AI is generating platform-optimized posts for every topic. This can take a moment.
+          Xelobot is writing platform-optimized posts for every topic. This can take a moment.
         </p>
         <div className="mt-6 h-2 w-full overflow-hidden rounded-full bg-inset">
           <div className="h-full rounded-full bg-accent transition-all duration-500" style={{ width: `${Math.max(5, pct)}%` }} />
@@ -968,7 +1021,7 @@ function PostCard({ post, planDefaults, selected, onToggle, onChanged }) {
             </span>
             {post.content_type && <span className={`badge ${CONTENT_TYPE_STYLES[post.content_type] || 'bg-slate-500/15 text-slate-500'}`}>{post.content_type}</span>}
             {approved
-              ? <span className="badge bg-emerald-500/15 text-emerald-600">Approved</span>
+              ? <span className="badge bg-sky-500/15 text-sky-600">Approved</span>
               : <span className="badge bg-amber-500/15 text-amber-600">Pending</span>}
             {/* Visible without scrolling to the image section, so a post that
                 does not follow the plan says so up front. */}
@@ -1053,7 +1106,7 @@ function PostCard({ post, planDefaults, selected, onToggle, onChanged }) {
             ) : (
               <>
                 <button onClick={genImage} disabled={imgBusy || busy} className="btn btn-ghost btn-sm">
-                  {imgBusy ? 'Generating…' : '🖼 Generate AI image'}
+                  {imgBusy ? 'Generating…' : '🖼 Generate image'}
                 </button>
                 {/* The action bar carries this once a post has an image; with
                     no image there is no bar, and picking one is exactly what
@@ -1374,7 +1427,7 @@ function DoneStep({ plan, onHome }) {
         <div className="mb-4 text-5xl">🎉</div>
         <h2 className="text-2xl font-bold">Your content calendar is ready</h2>
         <p className="mx-auto mt-2 max-w-sm text-muted">
-          {scheduled} post{scheduled === 1 ? '' : 's'} approved and scheduled. AutoSocial AI will publish them at the recommended times.
+          {scheduled} post{scheduled === 1 ? '' : 's'} approved and scheduled. Xelobot will publish them at the recommended times.
         </p>
         <div className="mt-6 grid grid-cols-3 gap-3">
           <StatTile value={plan.posts.length} label="Posts created" />
@@ -1481,7 +1534,7 @@ function SettingsModal({ initial, onClose, onSaved }) {
               </span>
             </div>
             <p className="mt-1 text-xs text-muted">
-              When enabled later, AI will schedule and publish automatically. For now every plan waits for your approval.
+              Auto-publish is not available here yet. Every plan waits for your approval before it is scheduled.
             </p>
           </div>
         </div>
@@ -1535,3 +1588,4 @@ function StatTile({ value, label }) {
     </div>
   )
 }
+

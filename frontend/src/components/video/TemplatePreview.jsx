@@ -33,7 +33,7 @@ export default function TemplatePreview({ template, detailed = false, className 
   const height = template.height || 1920
   const preview = template.preview || {}
   const style = preview.style || 'bold-center'
-  const accent = preview.accent || '#10b981'
+  const accent = preview.accent || '#6c3bff'
   const [from, to] = preview.background?.length
     ? [preview.background[0], preview.background[1] || preview.background[0]]
     : ['#111827', '#0b1220']

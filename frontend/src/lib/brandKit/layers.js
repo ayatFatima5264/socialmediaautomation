@@ -177,8 +177,8 @@ export function readableOn(background) {
 export function paletteOf(brandKit) {
   const colors = (brandKit?.brand_colors || []).filter(isHex)
   return {
-    primary: colors[0] || '#1f8a5b',
-    secondary: colors[1] || colors[0] || '#0b3d2e',
+    primary: colors[0] || '#6c3bff',
+    secondary: colors[1] || colors[0] || '#0b1024',
     all: colors,
   }
 }

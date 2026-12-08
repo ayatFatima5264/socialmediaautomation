@@ -90,7 +90,7 @@ export function ToastProvider({ children }) {
 }
 
 const TONE = {
-  success: 'border-emerald-500/40 text-emerald-600',
+  success: 'border-sky-500/40 text-sky-600',
   error: 'border-rose-500/40 text-rose-600',
   info: 'border-accent-line text-accent',
 }

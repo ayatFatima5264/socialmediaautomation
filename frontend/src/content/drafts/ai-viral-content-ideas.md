@@ -169,4 +169,4 @@ Use AI where it is genuinely strong: extracting patterns from proven content, ge
 
 Then publish consistently and let the ceiling take care of itself. The businesses whose posts occasionally reach a hundred thousand people are almost always the ones who were already posting every week to a thousand.
 
-**Want to publish consistently enough for that to happen?** [Start free with AutoSocial AI](/register) — generate, review, and schedule a full content plan across every platform. No credit card required. See the [features](/features), or explore more guides on the [blog](/blog).
+**Want to publish consistently enough for that to happen?** [Start free with Xelobot](/register) — generate, review, and schedule a full content plan across every platform. No credit card required. See the [features](/features), or explore more guides on the [blog](/blog).

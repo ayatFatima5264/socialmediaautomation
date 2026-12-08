@@ -246,7 +246,7 @@ export default function Repurpose() {
         title="Smart Repurpose"
         subtitle="Turn a long video into shorts. You review every clip before anything is made."
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
       />
 
       {options?.transcription_available === false && (

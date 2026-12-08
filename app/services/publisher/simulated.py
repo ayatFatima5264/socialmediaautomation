@@ -43,4 +43,4 @@ class SimulatedPublisher(BasePublisher):
             len(hashtags),
             preview,
         )
-        return PublishResult(success=True, external_id=external_id)
+        return PublishResult(success=True, external_id=external_id, simulated=True)

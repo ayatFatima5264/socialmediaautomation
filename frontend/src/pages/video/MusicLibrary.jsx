@@ -131,7 +131,7 @@ export default function MusicLibrary() {
             : 'Licensed background tracks, searchable by mood and length.'
         }
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
         actions={
           <button className="btn btn-primary btn-sm" onClick={() => setUploadOpen(true)}>
             <VideoIcon name="plus" className="h-4 w-4" />

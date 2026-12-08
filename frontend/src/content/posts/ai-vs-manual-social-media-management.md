@@ -203,4 +203,4 @@ That split gets you the consistency of automation and the credibility of a human
 
 If you are currently posting less than you intended, your problem is production, and that is exactly what AI solves.
 
-**Want to try the hybrid model?** [Start free with AutoSocial AI](/register) — generate and schedule a full content plan, with a review step so nothing publishes without your approval. No credit card required. See how the workflow fits together on the [features page](/features).
+**Want to try the hybrid model?** [Start free with Xelobot](/register) — generate and schedule a full content plan, with a review step so nothing publishes without your approval. No credit card required. See how the workflow fits together on the [features page](/features).

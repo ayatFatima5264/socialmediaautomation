@@ -212,7 +212,7 @@ function BusinessProfileCard() {
     <section className="card p-4 md:p-5">
       <SectionHeader
         title="Business Profile"
-        description="The context AI uses to write in your voice — your industry, audience, tone, and goals."
+        description="The context your Xelobot agents use to write in your voice — your industry, audience, tone, and goals."
       />
 
       {loading ? (
@@ -429,7 +429,7 @@ export default function Settings() {
       <header className="flex items-center gap-2">
         <h1 className="text-lg font-bold">Settings</h1>
         <HelpTip label="About Settings">
-          Your account details, the business context your AI content is built from, and how you
+          Your account details, the business context your Xelobot agents work from, and how you
           sign in. Posting activity and performance live on your{' '}
           <Link to="/dashboard" className="link-accent font-medium">
             Dashboard

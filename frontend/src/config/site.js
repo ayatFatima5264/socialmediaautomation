@@ -21,22 +21,22 @@ const PUBLISHED_POSTS = POSTS.filter((p) => !p.draft)
 // does not exist; the build plugin rewrites those tags with the real origin.
 export const SITE_URL = (
   import.meta.env.VITE_SITE_URL ||
-  (typeof window !== 'undefined' ? window.location.origin : 'https://autosocial.zaions.com')
+  (typeof window !== 'undefined' ? window.location.origin : 'https://xelobot.com')
 ).replace(/\/$/, '')
 
 export const SITE = {
-  name: 'AutoSocial AI',
+  name: 'Xelobot',
   // Concise tagline used as the SEO title suffix.
-  tagline: 'AI Social Media Management Platform',
+  tagline: 'Your AI Social Media Employee',
   // Punchy brand slogan for on-page display (hero, footer).
-  slogan: 'Create. Design. Schedule. Publish. All Powered by AI.',
+  slogan: 'Tell Xelobot what you want. Xelobot does the work.',
   // Default meta description used when a page doesn't provide its own.
   description:
-    'AutoSocial AI is an AI-powered social media platform. Use AI Planner to generate and auto-schedule an entire 7, 15, or 30-day content plan, generate images, and publish across every network — all from one dashboard.',
+    'Xelobot is an AI social media employee. Tell it what you need and its agents plan, write, design visuals, schedule and prepare posts across every network. You review and approve before anything publishes.',
   url: SITE_URL,
   // Social sharing image (Open Graph / Twitter). Lives in /public.
   ogImage: `${SITE_URL}/og-image.png`,
-  twitter: '@autosocialai',
+  twitter: '@xelobot',
   supportEmail: 'autosocialai5264@gmail.com',
   // Displayed on the contact page and used for the tel: link. Stored exactly as
   // provided — no country code is assumed, so international callers see the

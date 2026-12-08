@@ -214,7 +214,7 @@ export default function ThumbnailStudio() {
         title="Thumbnail Studio"
         subtitle="Design a cover for YouTube and every social format. The preview is the file."
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
         actions={
           <>
             <button

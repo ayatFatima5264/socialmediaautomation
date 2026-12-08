@@ -65,7 +65,7 @@ function drawEllipse(ctx, layer, box) {
   ctx.globalAlpha = layer.opacity ?? 1
   ctx.beginPath()
   ctx.ellipse(box.x + box.w / 2, box.y + box.h / 2, box.w / 2, box.h / 2, 0, 0, Math.PI * 2)
-  ctx.fillStyle = layer.fill || '#1f8a5b'
+  ctx.fillStyle = layer.fill || '#6c3bff'
   ctx.fill()
   if (layer.stroke && layer.strokeWidth) {
     ctx.strokeStyle = layer.stroke

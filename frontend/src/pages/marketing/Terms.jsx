@@ -12,7 +12,7 @@ const SECTIONS = [
   {
     heading: '2. The Service',
     body: [
-      'AutoSocial AI provides tools to generate, design, schedule, and publish social media content using artificial intelligence. We may add, change, or remove features over time to improve the Service.',
+      'Xelobot provides tools to generate, design, schedule, and publish social media content using artificial intelligence. We may add, change, or remove features over time to improve the Service.',
     ],
   },
   {
@@ -47,7 +47,7 @@ const SECTIONS = [
     heading: '7. AI-Generated Content',
     body: [
       'The Service uses AI to produce suggestions and content. AI output can be inaccurate, incomplete, or unsuitable, and may resemble content generated for others. You are responsible for reviewing, editing, and approving all content before it is published.',
-      'To the extent permitted by law, you own the content you create with the Service, subject to your compliance with these Terms. AutoSocial AI is not responsible for content you choose to publish.',
+      'To the extent permitted by law, you own the content you create with the Service, subject to your compliance with these Terms. Xelobot is not responsible for content you choose to publish.',
     ],
   },
   {
@@ -59,7 +59,7 @@ const SECTIONS = [
   {
     heading: '9. Intellectual Property',
     body: [
-      'The Service, including its software, design, branding, and content we provide, is owned by AutoSocial AI and protected by intellectual property laws. We grant you a limited, non-exclusive, non-transferable right to use the Service in accordance with these Terms.',
+      'The Service, including its software, design, branding, and content we provide, is owned by Xelobot and protected by intellectual property laws. We grant you a limited, non-exclusive, non-transferable right to use the Service in accordance with these Terms.',
       'You retain ownership of your own content. You grant us a limited license to host, process, and transmit your content solely to operate and provide the Service to you.',
     ],
   },
@@ -79,7 +79,7 @@ const SECTIONS = [
   {
     heading: '12. Limitation of Liability',
     body: [
-      'To the maximum extent permitted by law, AutoSocial AI and its team will not be liable for any indirect, incidental, special, consequential, or punitive damages, or for any loss of profits, data, goodwill, or reputation, arising from your use of the Service.',
+      'To the maximum extent permitted by law, Xelobot and its team will not be liable for any indirect, incidental, special, consequential, or punitive damages, or for any loss of profits, data, goodwill, or reputation, arising from your use of the Service.',
       'Our total liability for any claim relating to the Service will not exceed the amount you paid us in the twelve months before the event giving rise to the claim.',
     ],
   },

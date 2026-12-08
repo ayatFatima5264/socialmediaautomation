@@ -207,7 +207,7 @@ export default function BusinessProfile() {
         <h1 className="flex items-center gap-2 text-lg font-bold">
           Business Profile
           <HelpTip label="About the Business Profile">
-            Everything here is context the AI writes with. The more specific you are, the less
+            Everything here is context your Xelobot agents work with. The more specific you are, the less
             editing you'll do later. Every field is optional.
           </HelpTip>
         </h1>
@@ -324,7 +324,7 @@ export default function BusinessProfile() {
 
           <Card
             title="Brand Kit"
-            description="Overlaid on generated images as sharp, editable layers — and used to steer the AI's colour palette."
+            description="Overlaid on generated images as sharp, editable layers — and used to steer the agent's colour palette."
           >
             <BrandKitFields value={form} onChange={set} />
           </Card>
@@ -354,7 +354,7 @@ export default function BusinessProfile() {
 
               {complete ? (
                 <p className="mt-3 text-sm text-muted">
-                  Everything the AI needs is filled in. Refining the description is usually
+                  Everything your Xelobot agents need is filled in. Refining the description is usually
                   what improves results next.
                 </p>
               ) : (

@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# AutoSocial AI — backend (FastAPI + Uvicorn) production image.
+# Xelobot — backend (FastAPI + Uvicorn) production image.
 # Portable: runs on Render, Railway, Fly.io, or any VPS/container host.
 #
 #   docker build -t autosocial-api .

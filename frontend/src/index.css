@@ -1,33 +1,37 @@
 @import 'tailwindcss';
 
 /* ------------------------------------------------------------------ *
- * Design tokens — a single mint/emerald system. Everything else
- * references the semantic --color-* utilities so the whole app
- * re-skins from here.
+ * Design tokens - the Xelobot system. Purple (#6C3BFF) and electric
+ * blue (#2583FF) sit on a dark-navy (#0B1024) ink and a light (#F7F8FC)
+ * canvas. Everything else references the semantic --color-* utilities,
+ * so the whole app re-skins from here.
  * ------------------------------------------------------------------ */
 :root {
   color-scheme: light;
 
-  --page: #f1f8f4;
-  --sidebar: #f1f8f4;
+  --page: #f7f8fc;
+  --sidebar: #0b1024;
   --surface: #ffffff;
-  --inset: #f1f8f4;
-  --line: #d0e9dc;
+  --inset: #f1f3fb;
+  --line: #e4e7f2;
 
-  --accent: #1f8a5b;
-  --accent-hover: #136b44;
+  --accent: #6c3bff;
+  --accent-hover: #5a2be6;
   --accent-contrast: #ffffff;
-  --accent-soft: rgba(31, 138, 91, 0.12);
-  --accent-line: rgba(31, 138, 91, 0.45);
+  --accent-soft: rgba(108, 59, 255, 0.1);
+  --accent-line: rgba(108, 59, 255, 0.36);
 
-  --text: #16281f;
-  --muted: #4c7862;
+  --blue: #2583ff;
+  --blue-soft: rgba(37, 131, 255, 0.1);
+
+  --text: #0b1024;
+  --muted: #5b6478;
 
   --field: #ffffff;
-  --field-border: rgba(31, 138, 91, 0.4);
+  --field-border: rgba(108, 59, 255, 0.28);
 
-  --shadow: 0 1px 2px rgba(22, 40, 31, 0.06), 0 1px 3px rgba(22, 40, 31, 0.05);
-  --shadow-pop: 0 8px 24px rgba(22, 40, 31, 0.12);
+  --shadow: 0 1px 2px rgba(11, 16, 36, 0.05), 0 1px 3px rgba(11, 16, 36, 0.04);
+  --shadow-pop: 0 16px 40px -12px rgba(11, 16, 36, 0.18);
 }
 
 /* Register the tokens as Tailwind color utilities (bg-*, text-*, border-*,
@@ -47,6 +51,8 @@
   --color-accent-contrast: var(--accent-contrast);
   --color-accent-soft: var(--accent-soft);
   --color-accent-line: var(--accent-line);
+  --color-blue: var(--blue);
+  --color-blue-soft: var(--blue-soft);
 
   --color-body: var(--text);
   --color-muted: var(--muted);
@@ -112,6 +118,64 @@ html.app-viewport-locked body {
   background-color: var(--page);
 }
 
+/* ---- Brand helpers -------------------------------------------------- *
+ * One gradient, defined once, for primary actions and brand highlights.
+ * Kept as an explicit utility so pages never hardcode their own stops.
+ * -------------------------------------------------------------------- */
+.gradient-brand {
+  background-image: linear-gradient(135deg, #6c3bff 0%, #2583ff 100%);
+}
+.gradient-text {
+  background-image: linear-gradient(120deg, #6c3bff 0%, #2583ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-glow {
+  background:
+    radial-gradient(42rem 28rem at 78% 8%, rgba(37, 131, 255, 0.16), transparent 60%),
+    radial-gradient(36rem 26rem at 12% 0%, rgba(108, 59, 255, 0.16), transparent 62%),
+    var(--surface);
+}
+.card-hover {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+.card-hover:hover {
+  border-color: var(--accent-line);
+  box-shadow: 0 20px 44px -22px rgba(11, 16, 36, 0.28);
+  transform: translateY(-2px);
+}
+
+/* Dark sidebar. The rail is navy in BOTH themes; the nav link tokens are
+ * tuned for light surfaces, so they are overridden here rather than
+ * duplicated with a second set of classes. */
+.app-sidebar {
+  background-color: var(--sidebar);
+  background-image:
+    radial-gradient(22rem 16rem at 0% 0%, rgba(108, 59, 255, 0.24), transparent 70%),
+    radial-gradient(20rem 16rem at 100% 100%, rgba(37, 131, 255, 0.16), transparent 72%);
+}
+.app-sidebar .nav-link {
+  color: rgba(255, 255, 255, 0.66);
+}
+.app-sidebar .nav-link:hover {
+  background-color: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+.app-sidebar .nav-link-active,
+.app-sidebar .nav-link-active:hover {
+  background-image: linear-gradient(
+    90deg,
+    rgba(108, 59, 255, 0.34),
+    rgba(37, 131, 255, 0.16)
+  );
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #6c3bff;
+}
+.app-sidebar .brand-chip {
+  background-color: #ffffff;
+}
+
 @layer components {
   /* ---- Surfaces --------------------------------------------------- */
   .card {
@@ -139,10 +203,14 @@ html.app-viewport-locked body {
   }
   .btn-primary {
     background-color: var(--accent);
+    background-image: linear-gradient(135deg, #6c3bff 0%, #2583ff 100%);
     color: var(--accent-contrast);
+    box-shadow: 0 8px 20px -10px rgba(108, 59, 255, 0.7);
   }
   .btn-primary:hover:not(:disabled) {
     background-color: var(--accent-hover);
+    background-image: linear-gradient(135deg, #5a2be6 0%, #1e72e6 100%);
+    box-shadow: 0 12px 26px -10px rgba(108, 59, 255, 0.8);
   }
   .btn-secondary {
     border: 1px solid var(--line);
@@ -191,7 +259,7 @@ html.app-viewport-locked body {
   .select {
     -webkit-appearance: none;
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234c7862' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B6478' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.65rem center;
     padding-right: 2.25rem;

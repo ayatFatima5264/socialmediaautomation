@@ -26,8 +26,8 @@ export const CAMPAIGN_STATUS = {
   },
   active: {
     label: 'Active',
-    badge: 'bg-emerald-500/15 text-emerald-600',
-    dot: 'bg-emerald-400',
+    badge: 'bg-sky-500/15 text-sky-600',
+    dot: 'bg-sky-400',
   },
   paused: {
     label: 'Paused',
@@ -84,7 +84,7 @@ export const CAMPAIGN_SORTS = [
  * use, keeping the two pages visually consistent.
  */
 export const CAMPAIGN_STAT_TILES = [
-  { key: 'active', label: 'Active Campaigns', accent: 'bg-emerald-400' },
+  { key: 'active', label: 'Active Campaigns', accent: 'bg-sky-400' },
   { key: 'draft', label: 'Draft Campaigns', accent: 'bg-slate-400' },
   { key: 'scheduled', label: 'Scheduled Campaigns', accent: 'bg-amber-400' },
   { key: 'creatives', label: 'Total Creatives Generated', accent: 'bg-accent' },

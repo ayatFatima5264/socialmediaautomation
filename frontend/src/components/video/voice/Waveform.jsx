@@ -124,8 +124,8 @@ export default function Waveform({ src, progress = 0, height = 72, onSeek }) {
     // Read the palette off the page rather than hardcoding hex, so the
     // waveform follows the app's tokens like everything else does.
     const styles = getComputedStyle(document.documentElement)
-    const accent = styles.getPropertyValue('--accent').trim() || '#1f8a5b'
-    const muted = styles.getPropertyValue('--line').trim() || '#d0e9dc'
+    const accent = styles.getPropertyValue('--accent').trim() || '#6c3bff'
+    const muted = styles.getPropertyValue('--line').trim() || '#e4e7f2'
 
     const played = Math.round(peaks.length * Math.min(1, Math.max(0, progress)))
     const middle = height / 2

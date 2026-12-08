@@ -8,7 +8,7 @@ import PlatformIcon from '../components/PlatformIcon.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import ScheduleModal from '../components/ScheduleModal.jsx'
 
-const FILTERS = ['all', 'draft', 'scheduled', 'published', 'failed']
+const FILTERS = ['all', 'draft', 'scheduled', 'published', 'simulated', 'failed']
 
 // The date a post is judged by depends on where it is in its life: a scheduled
 // post is about when it will go out, a published one about when it did.
@@ -46,11 +46,14 @@ export default function History() {
     }
   }
 
-  // Publish reports the real outcome: a non-throwing response can still be a
-  // platform failure (status 'failed') or a simulated publish (sim_ external id).
+  // A simulation is shown as non-published; it never counts as a platform post.
   async function publishAction(post) {
     try {
-      const updated = await api.publishPost(post.id)
+      const confirmUncertain = post.publish_outcome_uncertain
+        ? window.confirm('The previous request may already have published this post. Check the platform first. Retry only if you confirmed it is not there; continuing may create a duplicate.')
+        : false
+      if (post.publish_outcome_uncertain && !confirmUncertain) return
+      const updated = await api.publishPost(post.id, { confirmUncertain })
       const outcome = publishOutcome(updated, PLATFORMS[updated.platform]?.label || 'the platform')
       if (outcome.ok) toast.success(outcome.message)
       else toast.error(outcome.message)

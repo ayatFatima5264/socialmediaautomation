@@ -5,10 +5,35 @@ without touching code: set AI_PROVIDER=groq|mock in your .env.
 """
 from __future__ import annotations
 
+import json
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _parse_config_list(value: object) -> list[str]:
+    """Parse an allowlist from a JSON array or a comma-separated string.
+
+    Pydantic-settings tries to JSON-decode list-typed fields before validators
+    run, which makes a plain ``1,2`` value fail at startup. Keeping the env
+    fields as strings and parsing here accepts both forms without that trap.
+    """
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple, set)):
+        return [str(item).strip() for item in value if str(item).strip()]
+    text = str(value).strip()
+    if not text:
+        return []
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list):
+            return [str(item).strip() for item in parsed if str(item).strip()]
+    return [item.strip() for item in text.split(",") if item.strip()]
 
 
 class Settings(BaseSettings):
@@ -278,7 +303,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str | None = None
     smtp_password: str | None = None
-    smtp_from: str | None = None  # defaults to smtp_user; e.g. "AutoSocial AI <no-reply@…>"
+    smtp_from: str | None = None  # defaults to smtp_user; e.g. "Xelobot <no-reply@…>"
 
     # Where public contact-form messages are emailed. Unset falls back to
     # smtp_from / smtp_user, so a working SMTP setup needs no extra config.
@@ -289,6 +314,88 @@ class Settings(BaseSettings):
     # ---- Scheduler -------------------------------------------------------
     # How often the background loop checks for due scheduled posts (seconds).
     scheduler_poll_seconds: int = 30
+
+    # ---- Analytics -------------------------------------------------------
+    # Real platform analytics are fetched on this cadence and cached. Only the
+    # numbers a platform actually returns are stored; a missing permission is
+    # surfaced as "unavailable", never filled with a zero.
+    analytics_default_days: int = 30
+    # How long a successful sync is trusted before another automatic pass.
+    analytics_sync_ttl_minutes: int = 360
+    # Background sync cadence (seconds). Kept slow: platform insights APIs are
+    # rate-limited far more tightly than publishing endpoints.
+    analytics_sync_poll_seconds: int = 3600
+
+    # ---- Feature gates / staged rollout ---------------------------------
+    # Every feature is off until the deployment flag is true AND the user is
+    # listed in FEATURE_ALLOWED_USER_IDS. An empty allowlist allows nobody.
+    # The lone "*" sentinel is test-only (tests/conftest.py sets it); production
+    # must never use it.
+    agent_enabled: bool = False
+    analytics_enabled: bool = False
+    autopilot_enabled: bool = False
+    planner_enabled: bool = False
+    video_ai_enabled: bool = False
+    generator_enabled: bool = False
+    ads_enabled: bool = False
+    feature_allowed_user_ids: str = ""
+    # Agent tools are also fail-closed. Accepts a JSON array or a comma list.
+    agent_allowed_tools: str = ""
+
+    # Autopilot auto-publish caps, independent of the feature flags. Zero means
+    # "hold every post for review"; positive values are the maximum auto-
+    # published per execution and per calendar day.
+    autopilot_max_auto_publish_per_run: int = 0
+    autopilot_max_auto_publish_per_day: int = 0
+
+    # ---- Billing / usage -------------------------------------------------
+    # Billing is configuration-driven on purpose: this project does not invent
+    # prices or plan limits. Set BILLING_PLANS_JSON to a JSON array such as
+    #   [{"id":"starter","name":"Starter","price":19,"currency":"USD",
+    #     "interval":"month","price_id":"price_...",
+    #     "limits":{"text_generation":100,"image_generation":50,
+    #               "video_render":10,"ai_operations":300}}]
+    # A limit of -1 or omitted means unlimited. Without configured plans the
+    # API reports "not configured" instead of charging a made-up amount.
+    #
+    # AI_OPERATION_COSTS_JSON (also accepted as BILLING_OPERATION_COSTS_JSON)
+    # maps an operation to its recorded cost and unit:
+    #   {"text_generation":{"cost":0.01,"unit":"request"},
+    #    "image_generation":{"cost":0.02,"unit":"image"},
+    #    "image_edit":{"cost":0.02,"unit":"image"}}
+    # An operation with no cost is still metered (quantity/limits) but zero-
+    # priced and flagged `priced: false` in the ledger.
+    billing_enabled: bool = False
+    billing_currency: str = "USD"
+    billing_plans_json: str | None = None
+    billing_operation_costs_json: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "BILLING_OPERATION_COSTS_JSON", "AI_OPERATION_COSTS_JSON"
+        ),
+    )
+    # Plan given to users without a paid subscription. Unset means plan limits
+    # are enforced only for users who have a subscription row.
+    billing_default_plan: str | None = None
+    billing_checkout_success_url: str | None = None
+    billing_checkout_cancel_url: str | None = None
+    # A reserved usage older than this is treated as abandoned (the process
+    # died mid-call) and refunded, so it cannot block the user forever.
+    billing_reservation_ttl_minutes: int = 30
+
+    # ---- Stripe ----------------------------------------------------------
+    # Payment provider, called over httpx (no Stripe SDK dependency). All
+    # checkout/portal/webhook routes answer 503 "not configured" until these
+    # are set. Webhooks use Stripe's signed scheme:
+    #   Stripe-Signature: t=<unix>,v1=HMAC_SHA256(secret, "<t>.<raw body>")
+    # STRIPE_PRICE_MAP_JSON maps a plan id to a Stripe price id when the plan
+    # entry itself has no "price_id".
+    stripe_secret_key: str | None = None
+    stripe_webhook_secret: str | None = None
+    stripe_price_map_json: str | None = None
+    stripe_api_base: str = "https://api.stripe.com"
+    # Maximum accepted age of a webhook signature, in seconds.
+    stripe_webhook_tolerance_seconds: int = 300
 
     # ---- Meta / Instagram Graph API --------------------------------------
     # Instagram publishing goes through the Meta Graph API. Create an app at
@@ -360,13 +467,18 @@ class Settings(BaseSettings):
     threads_redirect_uri: str | None = None
 
     # ---- CORS (React frontend dev server) --------------------------------
-    cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "https://xelobot.com",
+        "https://www.xelobot.com",
+    ]
     # Any origin matching this regex is also allowed, on top of cors_origins.
     # This keeps the deployed frontend working even if CORS_ORIGINS is unset or
     # misconfigured on the host — it allows the Vercel production alias *and*
     # every preview deployment (https://<anything>.vercel.app). Set to an empty
     # string to disable, or override for a custom domain.
-    cors_origin_regex: str = r"https://.*\.vercel\.app"
+    cors_origin_regex: str = r"https://(.*\.)?(vercel\.app|xelobot\.com)"
 
     @field_validator("frontend_url", "backend_url")
     @classmethod
@@ -380,6 +492,12 @@ class Settings(BaseSettings):
         longer matches the one registered in the provider's portal.
         """
         return value.rstrip("/")
+
+    def allowed_user_ids(self) -> list[str]:
+        return _parse_config_list(self.feature_allowed_user_ids)
+
+    def allowed_agent_tools(self) -> list[str]:
+        return _parse_config_list(self.agent_allowed_tools)
 
     def oauth_credentials(self, platform: str) -> tuple[str | None, str | None]:
         """Return (client_id, client_secret) for a platform, or (None, None)."""

@@ -126,26 +126,41 @@ export function PointList({ items, className = '' }) {
 // is a bordered panel instead: the accent lives in the button, where it marks
 // the one action worth taking, rather than shouting across the whole width.
 export function CtaPanel({
-  title = 'Create your first post today',
-  subtitle = 'Free plan, no credit card. Connect an account whenever you are ready to publish.',
-  primary = { to: '/register', label: 'Start free' },
+  title = 'Give your social media to Xelobot',
+  subtitle = 'Tell it what you want. Review the work. Publish when you are ready.',
+  primary = { to: '/register', label: 'Meet your agent' },
   secondary = { to: '/features', label: 'See how it works' },
 }) {
   return (
     <Section>
-      <div className="rounded-2xl border border-line bg-surface px-6 py-12 text-center md:px-14 md:py-16">
-        <h2 className="mx-auto max-w-2xl text-balance text-3xl font-bold tracking-tight md:text-4xl">
+      <div className="gradient-brand relative overflow-hidden rounded-3xl px-6 py-12 text-center shadow-[0_30px_70px_-35px_rgba(108,59,255,0.7)] md:px-14 md:py-16">
+        {/* Decorative rings, kept faint so the type stays the focus. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full border border-white/20"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full border border-white/15"
+        />
+        <h2 className="relative mx-auto max-w-2xl text-balance text-3xl font-bold tracking-tight text-white md:text-4xl">
           {title}
         </h2>
         {subtitle && (
-          <p className="mx-auto mt-4 max-w-xl text-lg text-muted">{subtitle}</p>
+          <p className="relative mx-auto mt-4 max-w-xl text-lg text-white/80">{subtitle}</p>
         )}
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link to={primary.to} className="btn btn-primary px-6 py-2.5 text-base">
+        <div className="relative mt-8 flex flex-wrap justify-center gap-3">
+          <Link
+            to={primary.to}
+            className="btn bg-white px-6 py-2.5 text-base font-semibold text-accent hover:bg-white/90"
+          >
             {primary.label}
           </Link>
           {secondary && (
-            <Link to={secondary.to} className="btn btn-secondary px-6 py-2.5 text-base">
+            <Link
+              to={secondary.to}
+              className="btn border border-white/40 px-6 py-2.5 text-base font-semibold text-white hover:bg-white/10"
+            >
               {secondary.label}
             </Link>
           )}
@@ -179,13 +194,13 @@ export function FaqItem({ q, a }) {
 // Reusable "convert now" band shown near the bottom of most pages — a bold,
 // full accent block for maximum conversion pull.
 export function CTASection({
-  title = 'Ready to create better content, faster?',
+  title = 'Ready to hand the busywork to your AI employee?',
   subtitle = 'Start free — no credit card required.',
 }) {
   return (
     <section className="py-16 md:py-24">
       <Container>
-        <div className="rounded-3xl bg-accent px-6 py-14 text-center text-accent-contrast md:px-14 md:py-20">
+        <div className="gradient-brand rounded-3xl px-6 py-14 text-center text-accent-contrast md:px-14 md:py-20">
           <h2 className="mx-auto max-w-2xl text-3xl font-black tracking-tight md:text-5xl">
             {title}
           </h2>

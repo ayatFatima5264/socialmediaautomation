@@ -66,7 +66,7 @@ FETCHABLE_TYPES = {
     "image/webp": "webp",
 }
 
-_HEADERS = {"User-Agent": "AutoSocialAI/1.0 (+https://autosocial.ai)"}
+_HEADERS = {"User-Agent": "XelobotAI/1.0 (+https://xelobot.com)"}
 
 
 async def fetch_image(url: str) -> tuple[bytes, str]:
@@ -270,37 +270,73 @@ async def attach_stock(
 
 
 async def attach_ai_image(
-    db: Session, *, project: VideoProject, scene: VideoScene, prompt: str | None = None
+    db: Session,
+    *,
+    project: VideoProject,
+    scene: VideoScene,
+    prompt: str | None = None,
+    user=None,
 ) -> VideoAsset:
-    """Generate an image for a scene, store it, and point the scene at it."""
+    """Generate an image for a scene, store it, and point the scene at it.
+
+    When `user` is supplied, this is billed as one `image_generation` operation.
+    Billing lives here rather than in the route because this is the only place
+    an AI image is actually produced: stock and color visuals cost nothing and
+    must not be charged. Without `user` (e.g. thumbnails) the call still records
+    usage but creates no billing reservation.
+    """
     from app.services import image_service
 
     description = (prompt or scene.visual_prompt or scene.title or "").strip()
     if not description:
         raise VisualError("This scene has no prompt to generate from.")
 
+    reservation = None
+    billing_service = None
+    if user is not None:
+        from app.services.billing import service as billing_service
+        from app.services.billing.service import BillingLimitExceeded
+
+        try:
+            reservation = billing_service.reserve(
+                db,
+                user,
+                "image_generation",
+                meta={"source": "scene_visual", "project_id": project.id},
+            )
+        except BillingLimitExceeded as exc:
+            # A VisualError lets the natural-mode chain fall back to a card
+            # instead of failing the whole scene; a forced AI strategy reports
+            # the limit to the caller.
+            raise VisualError(str(exc)) from exc
+
     try:
-        url, model = await image_service.generate_with_fallback(
-            description,
-            aspect_ratio=project.aspect_ratio,
+        try:
+            url, model = await image_service.generate_with_fallback(
+                description,
+                aspect_ratio=project.aspect_ratio,
+            )
+        except Exception as exc:  # noqa: BLE001 — the provider chain raises broadly
+            raise VisualError(f"The image could not be generated: {exc}") from exc
+
+        data, content_type = await fetch_image(url)
+
+        asset = asset_service.store_asset(
+            db,
+            user_id=project.user_id,
+            kind="image",
+            data=data,
+            content_type=content_type,
+            title=f"{(scene.title or 'Scene')[:40]} — generated",
+            filename=f"scene-{scene.position + 1}-ai.{FETCHABLE_TYPES[content_type]}",
+            project_id=project.id,
+            dedupe=True,
+            meta={"source": "ai_image", "model": model, "prompt": description},
         )
-    except Exception as exc:  # noqa: BLE001 — the provider chain raises broadly
-        raise VisualError(f"The image could not be generated: {exc}") from exc
-
-    data, content_type = await fetch_image(url)
-
-    asset = asset_service.store_asset(
-        db,
-        user_id=project.user_id,
-        kind="image",
-        data=data,
-        content_type=content_type,
-        title=f"{(scene.title or 'Scene')[:40]} — generated",
-        filename=f"scene-{scene.position + 1}-ai.{FETCHABLE_TYPES[content_type]}",
-        project_id=project.id,
-        dedupe=True,
-        meta={"source": "ai_image", "model": model, "prompt": description},
-    )
+    except BaseException as exc:
+        if reservation is not None:
+            billing_service.refund(db, reservation, f"{type(exc).__name__}: {exc}")
+        raise
 
     scene.asset_id = asset.id
     scene.source = "ai_image"
@@ -320,6 +356,8 @@ async def attach_ai_image(
     )
 
     db.commit()
+    if reservation is not None:
+        billing_service.commit(db, reservation)
     return asset
 
 
@@ -342,6 +380,7 @@ async def attach_visual(
     project: VideoProject,
     scene: VideoScene,
     strategy: str | None = None,
+    user=None,
 ) -> tuple[VideoAsset, str]:
     """Give a scene a picture, trying each source its mode allows.
 
@@ -349,9 +388,8 @@ async def attach_visual(
     "regenerate as an AI image instead" button — while leaving it out follows
     the chain for the scene's visual mode.
 
-    Never raises for an ordinary miss. The chain ends at a generated card,
-    which always succeeds, so this returns a usable scene or the card. It
-    raises only if even the card cannot be written, which is a storage failure.
+    `user` is passed through so an AI image can be billed at the moment it is
+    actually generated; stock and color visuals are never billed.
     """
     mode = (scene.settings or {}).get("visual_mode") or "natural"
     chain = (strategy,) if strategy else MODE_STRATEGIES.get(mode, ("stock", "color"))
@@ -362,7 +400,12 @@ async def attach_visual(
             if source == "stock":
                 return await attach_stock(db, project=project, scene=scene), "stock"
             if source == "ai_image":
-                return await attach_ai_image(db, project=project, scene=scene), "ai_image"
+                return (
+                    await attach_ai_image(
+                        db, project=project, scene=scene, user=user
+                    ),
+                    "ai_image",
+                )
             if source == "color":
                 return (
                     attach_card(

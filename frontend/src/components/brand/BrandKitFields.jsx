@@ -24,7 +24,7 @@ function ColorSwatch({ value, onChange, onRemove, index }) {
     <div className="flex items-center gap-2 rounded-lg border border-line bg-surface p-1.5">
       <input
         type="color"
-        value={isHex(value) ? value : '#1f8a5b'}
+        value={isHex(value) ? value : '#6c3bff'}
         onChange={(e) => onChange(e.target.value)}
         className="h-8 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
         aria-label={`Brand colour ${index + 1}`}
@@ -33,7 +33,7 @@ function ColorSwatch({ value, onChange, onRemove, index }) {
         className="w-24 bg-transparent font-mono text-xs uppercase outline-none"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="#1F8A5B"
+        placeholder="#6C3BFF"
         maxLength={7}
       />
       <button
@@ -156,7 +156,7 @@ export default function BrandKitFields({ value, onChange }) {
           {colors.length < 4 && (
             <button
               type="button"
-              onClick={() => onChange({ brand_colors: [...colors, '#1f8a5b'] })}
+              onClick={() => onChange({ brand_colors: [...colors, '#6c3bff'] })}
               className="rounded-lg border border-dashed border-line px-3 py-2 text-sm font-medium text-muted transition hover:border-accent-line hover:text-accent"
             >
               + Add colour

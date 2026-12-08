@@ -65,20 +65,22 @@ def send_email(to: str, subject: str, text: str, html: str | None = None) -> boo
 def send_password_reset(to: str, reset_link: str) -> bool:
     """Email a password-reset link. Falls back to logging the link when SMTP is
     unconfigured, so the flow can be completed in development."""
-    subject = "Reset your AutoSocial AI password"
+    subject = "Reset your Xelobot password"
     text = (
-        "We received a request to reset your AutoSocial AI password.\n\n"
+        "We received a request to reset your Xelobot password.\n\n"
         f"Reset it here (link expires in {settings.password_reset_expire_minutes} "
         f"minutes):\n{reset_link}\n\n"
         "If you didn't request this, you can safely ignore this email."
     )
     html = f"""\
 <div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:480px;margin:auto">
-  <h2 style="margin:0 0 8px">Reset your password</h2>
-  <p style="color:#475569">We received a request to reset your AutoSocial AI password.</p>
+  <p style="margin:0 0 20px;font-size:13px;font-weight:700;letter-spacing:.12em;
+            text-transform:uppercase;color:#6C3BFF">Xelobot</p>
+  <h2 style="margin:0 0 8px;color:#0B1024">Reset your password</h2>
+  <p style="color:#475569">We received a request to reset your Xelobot password.</p>
   <p style="margin:24px 0">
     <a href="{reset_link}"
-       style="background:#15803d;color:#fff;padding:12px 20px;border-radius:8px;
+       style="background:#6C3BFF;color:#fff;padding:12px 20px;border-radius:8px;
               text-decoration:none;font-weight:600;display:inline-block">
       Reset password
     </a>
@@ -121,15 +123,17 @@ def send_contact_notification(*, name: str, email: str, message: str) -> bool:
     text = (
         f"From: {name} <{email}>\n\n"
         f"{message}\n\n"
-        "— Sent from the AutoSocial AI contact form."
+        "— Sent from the Xelobot contact form."
     )
     html = f"""\
 <div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:560px;margin:auto">
-  <h2 style="margin:0 0 4px">New contact-form message</h2>
+  <p style="margin:0 0 20px;font-size:13px;font-weight:700;letter-spacing:.12em;
+            text-transform:uppercase;color:#6C3BFF">Xelobot</p>
+  <h2 style="margin:0 0 4px;color:#0B1024">New contact-form message</h2>
   <p style="color:#475569;margin:0 0 20px">
     From <strong>{name}</strong> &lt;<a href="mailto:{email}">{email}</a>&gt;
   </p>
-  <div style="white-space:pre-wrap;border-left:3px solid #15803d;padding:4px 0 4px 16px;
-              color:#16281f">{message}</div>
+  <div style="white-space:pre-wrap;border-left:3px solid #6C3BFF;padding:4px 0 4px 16px;
+              color:#0B1024">{message}</div>
 </div>"""
     return send_email(to, subject, text, html)

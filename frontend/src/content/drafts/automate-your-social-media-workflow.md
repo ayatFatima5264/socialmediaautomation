@@ -196,4 +196,4 @@ Automate the production floor. Keep the five judgment checkpoints. Never automat
 
 Done properly, this turns social media from a recurring source of guilt into a system that runs on about ninety minutes a month plus daily presence — and the daily presence is what actually grows the business.
 
-**Want the whole loop in one place?** [Start free with AutoSocial AI](/register) — capture your business context once, generate and schedule a full plan, and approve everything before it publishes. No credit card required. See the [features page](/features) for how each stage works, or [get in touch](/contact) if you want help mapping your current workflow.
+**Want the whole loop in one place?** [Start free with Xelobot](/register) — capture your business context once, generate and schedule a full plan, and approve everything before it publishes. No credit card required. See the [features page](/features) for how each stage works, or [get in touch](/contact) if you want help mapping your current workflow.

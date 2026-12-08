@@ -108,7 +108,7 @@ export default function LayerProperties({ layer, onChange, onReplaceImage, onBro
               onChange={(mode) =>
                 set(
                   mode === 'gradient'
-                    ? { gradient: { from: layer.fill || '#1f8a5b', to: '#0b3d2e', angle: 180 } }
+                    ? { gradient: { from: layer.fill || '#6c3bff', to: '#2583ff', angle: 180 } }
                     : { gradient: null },
                 )
               }
@@ -156,7 +156,7 @@ export default function LayerProperties({ layer, onChange, onReplaceImage, onBro
       {isFilled && (
         <>
           <Field label="Fill">
-            <CompactColor value={layer.fill} onChange={(fill) => set({ fill })} fallback="#1f8a5b" />
+            <CompactColor value={layer.fill} onChange={(fill) => set({ fill })} fallback="#6c3bff" />
           </Field>
           {layer.type === LAYER_TYPES.RECT && (
             <Field label="Radius">

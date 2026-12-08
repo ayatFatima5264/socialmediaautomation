@@ -100,7 +100,7 @@ export default function CampaignBuilder() {
       <AdsPageHeader
         title="New Campaign"
         description="A campaign is the project every tool works inside. Answer these once and the Banner Generator, AI Copy, Carousel and video tools all inherit them — none of them will ask again."
-        backLabel="AI Ads Studio"
+        backLabel="Ads Agent"
       />
 
       <div className="card space-y-5 p-5">

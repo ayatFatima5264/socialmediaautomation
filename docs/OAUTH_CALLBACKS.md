@@ -107,7 +107,7 @@ cover it, and all three are live:
 
 | Meta dashboard field | URL (production) |
 |---|---|
-| Data Deletion Instructions URL | `https://autosocial.zaions.com/data-deletion` |
+| Data Deletion Instructions URL | `https://xelobot.com/data-deletion` |
 | Data Deletion Callback URL | `{BACKEND_URL}/api/auth/meta/delete` |
 | Deauthorize Callback URL | `{BACKEND_URL}/api/auth/meta/deauthorize` |
 

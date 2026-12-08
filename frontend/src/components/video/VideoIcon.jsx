@@ -58,8 +58,8 @@ export default function VideoIcon({ name, className = 'h-5 w-5', strokeWidth = 1
 // readable foreground drawn from Tailwind's palette — deliberately quiet, so
 // the mint accent stays the module's primary and these only differentiate.
 export const TINTS = {
-  emerald: 'bg-emerald-50 text-emerald-700',
-  teal: 'bg-teal-50 text-teal-700',
+  emerald: 'bg-sky-50 text-sky-700',
+  teal: 'bg-cyan-50 text-cyan-700',
   sky: 'bg-sky-50 text-sky-700',
   indigo: 'bg-indigo-50 text-indigo-700',
   violet: 'bg-violet-50 text-violet-700',

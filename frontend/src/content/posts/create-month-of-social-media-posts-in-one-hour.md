@@ -170,4 +170,4 @@ One hour. A written brief. Generate the plan, generate the drafts, edit in one p
 
 Block the hour in your calendar for next month before you close this tab. That single action is what separates people who read about batching from people who do it.
 
-**Want to run your first session now?** [Start free with AutoSocial AI](/register) — generate a 7, 15, or 30-day plan with captions and images, review the whole calendar, and queue it in one go. No credit card required. See the [features page](/features) for how the planner works, or [get in touch](/contact) if you want help setting up your brand brief.
+**Want to run your first session now?** [Start free with Xelobot](/register) — generate a 7, 15, or 30-day plan with captions and images, review the whole calendar, and queue it in one go. No credit card required. See the [features page](/features) for how the planner works, or [get in touch](/contact) if you want help setting up your brand brief.

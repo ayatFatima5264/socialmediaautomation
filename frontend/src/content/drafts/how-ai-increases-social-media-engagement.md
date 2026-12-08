@@ -204,4 +204,4 @@ AI raises the first three by removing the work that stops you from doing them we
 
 Use it to publish specific things consistently, then show up in the comments. That combination outperforms almost any tactical optimisation.
 
-**Want the consistency handled?** [Try AutoSocial AI free](/register) — generate a balanced content plan with captions and images, review it, and let it publish across your accounts while you focus on the conversations. No credit card required. See the [features page](/features) for the full picture.
+**Want the consistency handled?** [Try Xelobot free](/register) — generate a balanced content plan with captions and images, review it, and let it publish across your accounts while you focus on the conversations. No credit card required. See the [features page](/features) for the full picture.

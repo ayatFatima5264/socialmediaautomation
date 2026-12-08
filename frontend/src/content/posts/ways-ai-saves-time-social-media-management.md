@@ -155,4 +155,4 @@ AI does not make social media effortless. It makes it *finishable*.
 
 The ten savings above all point at the same underlying shift: the parts of the job that made you postpone publishing — the blank page, the missing image, the platform rewrites, the scheduling admin — stop being obstacles. What remains is the work that actually deserves your attention: deciding what to say, saying it specifically, and talking to the people who respond.
 
-**Want the hours back?** [Start free with AutoSocial AI](/register) — generate a full content plan with captions and images, review it, and let it publish across your connected accounts. No credit card required. Browse the [full feature list](/features) to see how it fits your current setup.
+**Want the hours back?** [Start free with Xelobot](/register) — generate a full content plan with captions and images, review it, and let it publish across your connected accounts. No credit card required. Browse the [full feature list](/features) to see how it fits your current setup.

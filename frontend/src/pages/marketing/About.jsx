@@ -16,31 +16,32 @@ import ProductFrame from '../../components/marketing/ProductFrame.jsx'
 
 const BUILT = [
   'A composer with a live per-platform preview and character limits',
-  'AI drafting from a prompt, a URL, a document, an image or an old post',
-  'AI image generation, carousels, and a layer-based image editor',
-  'A business profile and Brand Kit that steer every generation',
-  'A content planner that proposes, writes and schedules a fortnight at a time',
+  'A Generator Agent that writes from an instruction, a URL, a document, an image or an old post',
+  'An Image Agent for images, carousels, and a layer-based image editor',
+  'A business profile and Brand Kit that steer every agent',
+  'A Planner Agent that proposes, writes and schedules a fortnight at a time',
   'A scheduler, a pending queue and a full post history',
   'Publishing to Instagram, Facebook, LinkedIn, X, Threads and Pinterest',
+  'An Analytics page that reads metrics from connected platforms',
   'A media library of uploads plus curated stock',
-  'An ads studio for campaign creative: static, video and copy',
+  'An Ads Agent for campaign creative: static, video and copy',
 ]
 
 const PRINCIPLES = [
   {
     icon: 'shield',
-    title: 'Nothing publishes without you',
-    body: 'Every draft is editable, and planner posts sit in a review step until you approve them. There is no mode where the software posts something you have not read.',
+    title: 'You approve the work',
+    body: 'Every draft is editable, planner posts sit in a review step until you approve them, and sensitive agent actions require confirmation. There is no mode where the software posts something you have not seen.',
   },
   {
     icon: 'target',
     title: 'Context beats prompting',
-    body: 'The business profile exists so you are not re-explaining your company in every prompt. The more it knows, the less you edit — which is the only measure of an AI feature that matters here.',
+    body: 'The business profile exists so you are not re-explaining your company in every instruction. The more it knows, the less you edit — which is the only measure of an AI employee that matters here.',
   },
   {
     icon: 'alert',
     title: 'Say what is not built',
-    body: 'Analytics and team collaboration are not in the product. You will find that written on the features page and the pricing table too, because finding out after signing up is worse for everyone.',
+    body: 'Team collaboration is not in the product. You will find that written on the features page and the pricing table too, because finding out after signing up is worse for everyone.',
   },
 ]
 
@@ -49,8 +50,8 @@ export default function About() {
     <>
       <Seo />
       <PageHero
-        title="Why AutoSocial AI exists"
-        subtitle="Posting consistently across six networks is not hard because writing is hard. It is hard because the work is scattered across four tools that do not know about each other."
+        title="Why Xelobot exists"
+        subtitle="Social media is a full-time job made of five part-time ones. Xelobot is an AI employee that takes the brief, does the work, and hands it back for your approval."
       />
 
       {/* ---- The problem -------------------------------------------------- */}
@@ -71,14 +72,15 @@ export default function About() {
           </div>
           <div className="space-y-5 text-lg leading-relaxed">
             <p className="text-body">
-              AutoSocial AI puts those steps in one place. You describe an idea
+              Xelobot puts those steps in one place. You tell it what you need
               or bring something you have already written, the draft is written
               for each network you selected, the image is made or picked in the
               same screen, and you see the post the way each network will render
               it before it goes anywhere.
             </p>
             <p className="text-body">
-              Then it goes on a calendar, and the calendar publishes it.
+              Then it goes on a calendar, and the calendar publishes it — after
+              you approve it.
             </p>
           </div>
         </div>
@@ -92,8 +94,8 @@ export default function About() {
               src="/product/content-planner.webp"
               width={1600}
               height={960}
-              label="autosocial.ai/planner"
-              alt="The Content Planner review step, with generated posts grouped by day awaiting approval"
+              label="xelobot.com/planner"
+              alt="The Planner Agent review step, with generated posts grouped by day awaiting approval"
             />
           }
         >
@@ -123,30 +125,18 @@ export default function About() {
       {/* ---- What is not built -------------------------------------------- */}
       <Section>
         <div className="grid gap-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-16">
-          <SectionHead eyebrow="What is not built" title="The honest gaps" />
-          <div className="grid gap-8 sm:grid-cols-2">
-            <div>
-              <h3 className="flex items-center gap-2 text-lg font-bold">
-                <Icon name="chart" size={20} className="text-muted" />
-                Analytics
-              </h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-muted">
-                AutoSocial AI does not collect or report on how your posts
-                perform. If unified reporting across networks is the reason you
-                are shopping, this is not that tool yet.
-              </p>
-            </div>
-            <div>
-              <h3 className="flex items-center gap-2 text-lg font-bold">
-                <Icon name="users" size={20} className="text-muted" />
-                Team collaboration
-              </h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-muted">
-                There are no shared workspaces, roles or approval routing between
-                people. An account is one person&rsquo;s workspace, and the
-                approval step is your own review of your own posts.
-              </p>
-            </div>
+          <SectionHead eyebrow="What is not built" title="The honest gap" />
+          <div>
+            <h3 className="flex items-center gap-2 text-lg font-bold">
+              <Icon name="users" size={20} className="text-muted" />
+              Team collaboration
+            </h3>
+            <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">
+              There are no shared workspaces, roles or approval routing between
+              people. An account is one person&rsquo;s workspace, and the
+              approval step is your own review of your own posts. It is in
+              development; nothing on the site sells it as available today.
+            </p>
           </div>
         </div>
       </Section>
@@ -170,7 +160,8 @@ export default function About() {
 
       <CtaPanel
         title="Try it against your own brand"
-        subtitle="Create an account, fill in the business profile, and see what the first set of drafts looks like."
+        subtitle="Create an account, fill in the business profile, and brief your first set of drafts."
+        primary={{ to: '/register', label: 'Meet your agent' }}
         secondary={{ to: '/contact', label: 'Ask us something' }}
       />
     </>

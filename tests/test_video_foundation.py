@@ -3,10 +3,10 @@
 What these cover, and why each one is here rather than left to a later phase:
 
   * **The migrations actually apply.** Alembic runs in-process on startup and
-    its failures are deliberately swallowed (see `app.database.run_migrations`),
-    so a broken revision looks exactly like a healthy deploy. A test that
-    upgrades, downgrades and upgrades again on a real database is the only
-    thing standing between that design decision and a silent outage.
+    a failure is fatal (see `app.database.run_migrations`), so a broken revision
+    fails the deploy instead of serving with a stale schema. A test that
+    upgrades, downgrades and upgrades again on a real database is still the
+    only thing proving every revision is reversible.
   * **Storage round-trips through the contract, not through R2.** Every backend
     implements the same seven methods; the tests drive `DatabaseStorage` and
     assert on the contract, so a future backend passes or fails the same suite.
@@ -215,7 +215,7 @@ def test_migrations_are_idempotent_on_a_second_run(migrated_url):
             ]
     finally:
         engine.dispose()
-    assert versions == ["0004"]
+    assert versions == ["0009"]
 
 
 def test_migration_moves_legacy_project_documents_into_rows(migrated_url):

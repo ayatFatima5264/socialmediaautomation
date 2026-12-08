@@ -201,4 +201,4 @@ Write that page once. Use it in every generation. Score drafts against it. Refre
 
 Do that and "make it sound like us" stops being a hope and becomes an instruction the tool can actually follow — which is the difference between AI content that embarrasses you and AI content that reads like your business.
 
-**Want your voice stored once and applied everywhere?** [Start free with AutoSocial AI](/register) — save your business context and brand voice, then generate on-brand content across every platform from it. No credit card required. See the [features page](/features), or read the [ultimate guide to AI content creation](/blog/ultimate-guide-to-ai-content-creation) for the wider workflow.
+**Want your voice stored once and applied everywhere?** [Start free with Xelobot](/register) — save your business context and brand voice, then generate on-brand content across every platform from it. No credit card required. See the [features page](/features), or read the [ultimate guide to AI content creation](/blog/ultimate-guide-to-ai-content-creation) for the wider workflow.

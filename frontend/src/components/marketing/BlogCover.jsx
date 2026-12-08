@@ -31,7 +31,7 @@ const SAFE = { left: 140, right: 1060, top: 130, bottom: 500 }
 // Twenty palettes: [deep, mid, glow]. Hue walks the wheel while saturation and
 // lightness stay put, so the set reads as one family instead of a paint box.
 export const PALETTES = [
-  ['#0b3d2e', '#1f8a5b', '#6ee7b7'], // emerald (brand)
+  ['#0b1024', '#6c3bff', '#2583ff'], // Xelobot (brand)
   ['#0c3b44', '#127d8e', '#67e8f9'], // teal
   ['#10314f', '#1d6fa5', '#7dd3fc'], // ocean
   ['#1a2c5b', '#3b56b8', '#a5b4fc'], // indigo

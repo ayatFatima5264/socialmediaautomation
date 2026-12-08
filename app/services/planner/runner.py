@@ -93,7 +93,7 @@ def _avoid_instructions(used_hashtags: set[str]) -> str | None:
     )
 
 
-async def run_generation(plan_id: int, with_images: bool = False) -> None:
+async def run_generation(plan_id: int, with_images: bool = False, continue_check=None) -> None:
     """Generate + schedule every post for a plan. Safe to call as a background task.
 
     When with_images is True, each post also gets an AI-generated image
@@ -130,6 +130,9 @@ async def run_generation(plan_id: int, with_images: bool = False) -> None:
         used_hashtags: set[str] = set()
 
         for topic in topics:
+            if continue_check is not None and not continue_check():
+                logger.info("Planner generation stopped by its execution guard (plan %s)", plan_id)
+                break
             try:
                 local_date = date.fromisoformat(str(topic["date"]))
             except (KeyError, ValueError):
@@ -152,6 +155,13 @@ async def run_generation(plan_id: int, with_images: bool = False) -> None:
                 ),
                 return_exceptions=True,
             )
+
+            # A long provider call may finish after an Autopilot lease was
+            # cancelled/reclaimed. Do not commit that stale batch.
+            if continue_check is not None and not continue_check():
+                db.rollback()
+                logger.info("Planner generation discarded a stale topic batch (plan %s)", plan_id)
+                return
 
             for slot, (platform, res) in enumerate(zip(platforms, results)):
                 if isinstance(res, Exception) or not getattr(res, "results", None):
@@ -190,6 +200,10 @@ async def run_generation(plan_id: int, with_images: bool = False) -> None:
                 used_hashtags.update(h.lower() for h in gp.hashtags)
                 plan.generated_posts += 1
 
+            if continue_check is not None and not continue_check():
+                db.rollback()
+                logger.info("Planner generation discarded an unclaimed topic batch (plan %s)", plan_id)
+                return
             db.commit()  # commit per topic so progress polling sees live counts
 
         plan.status = "ready"

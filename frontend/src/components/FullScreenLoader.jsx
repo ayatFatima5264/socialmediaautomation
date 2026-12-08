@@ -3,7 +3,7 @@
 // tokens (app-bg, brand gradient) and is theme-aware.
 import Logo from './Logo.jsx'
 
-export default function FullScreenLoader({ message = 'Loading AutoSocial AI…' }) {
+export default function FullScreenLoader({ message = 'Loading Xelobot…' }) {
   return (
     <div className="app-bg grid min-h-screen place-items-center p-4">
       <div className="flex flex-col items-center gap-4 text-center">

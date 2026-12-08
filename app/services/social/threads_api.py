@@ -140,13 +140,17 @@ async def _await_container_ready(creation_id: str, access_token: str) -> None:
 async def _request(path: str, params: dict, *, method: str = "POST") -> dict:
     url = f"{THREADS_API_BASE}/{path}"
     last_error: ThreadsAPIError | None = None
-    for attempt in range(1, _MAX_ATTEMPTS + 1):
+    # Publishing POSTs are not idempotent. Retry read-only status checks only;
+    # a timed-out/5xx POST may have been accepted already.
+    retry_safe = method.upper() in {"GET", "HEAD", "OPTIONS"}
+    max_attempts = _MAX_ATTEMPTS if retry_safe else 1
+    for attempt in range(1, max_attempts + 1):
         try:
             async with httpx.AsyncClient(timeout=settings.ai_request_timeout) as client:
                 resp = await client.request(method, url, params=params)
         except httpx.HTTPError as exc:
             last_error = ThreadsAPIError(f"Threads API request failed: {exc}")
-            if attempt < _MAX_ATTEMPTS:
+            if attempt < max_attempts:
                 await asyncio.sleep(_BACKOFF_BASE * (2 ** (attempt - 1)))
                 continue
             raise last_error
@@ -163,7 +167,7 @@ async def _request(path: str, params: dict, *, method: str = "POST") -> dict:
         error = _classify_error(resp, f"{method} {path}")
         # 5xx is transient. A rate limit is too, but only briefly worth waiting
         # out — a longer block is the caller's to report, not to sit through.
-        if (error.is_server_error or error.is_rate_limited) and attempt < _MAX_ATTEMPTS:
+        if retry_safe and (error.is_server_error or error.is_rate_limited) and attempt < max_attempts:
             last_error = error
             await asyncio.sleep(_BACKOFF_BASE * (2 ** (attempt - 1)))
             continue

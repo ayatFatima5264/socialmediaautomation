@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.core.deps import get_current_user, get_current_user_optional
+from app.core.feature_gates import require_feature_optional
 from app.database import get_db
 from app.models.user import User
 from app.routes.media import store_media_bytes
@@ -49,12 +50,17 @@ from app.services.image_service import (
 )
 from app.services.image_service import generate as generate_image
 from app.services.providers import ProviderConfigError, ProviderError, available_providers
-from app.api_errors import http_error
+from app.services.billing.service import BillingLimitExceeded, metered
+from app.api_errors import billing_http_error, http_error
 
 router = APIRouter(prefix="/api", tags=["posts"])
 
 
-@router.post("/generate-post", response_model=GeneratePostResponse)
+@router.post(
+    "/generate-post",
+    response_model=GeneratePostResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def generate_post(
     req: GeneratePostRequest,
     db: Session = Depends(get_db),
@@ -70,7 +76,12 @@ async def generate_post(
         business_profile_service.context_for_user(db, user.id) if user else None
     )
     try:
-        return await generate_posts(req, business_context=business_context)
+        if user is None:
+            return await generate_posts(req, business_context=business_context)
+        with metered(db, user, "text_generation", meta={"route": "generate_post"}):
+            return await generate_posts(req, business_context=business_context)
+    except BillingLimitExceeded as exc:
+        raise billing_http_error(exc) from exc
     except (ProviderConfigError, ProviderError) as exc:
         raise http_error(exc) from exc
 
@@ -140,7 +151,11 @@ class GenerateVideoResponse(BaseModel):
     height: int
 
 
-@router.post("/generate-video", response_model=GenerateVideoResponse)
+@router.post(
+    "/generate-video",
+    response_model=GenerateVideoResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def generate_video_endpoint(
     req: GenerateVideoRequest,
     db: Session = Depends(get_db),
@@ -159,26 +174,30 @@ async def generate_video_endpoint(
     video_path = Path(temp_path)
 
     try:
-        await generate_image_video(
-            req.image_url,
-            duration=req.duration,
-            width=req.width,
-            height=req.height,
-            zoom=req.zoom,
-            output_path=str(video_path),
-        )
-        stored = store_media_bytes(
-            db=db,
-            user_id=user.id,
-            data=video_path.read_bytes(),
-            content_type="video/mp4",
-            filename="reel.mp4",
-        )
-    except VideoGenerationError as exc:
-        raise HTTPException(
-            status_code=502,
-            detail=str(exc),
-        ) from exc
+        with metered(db, user, "video_generation", meta={"route": "generate_video"}):
+            try:
+                await generate_image_video(
+                    req.image_url,
+                    duration=req.duration,
+                    width=req.width,
+                    height=req.height,
+                    zoom=req.zoom,
+                    output_path=str(video_path),
+                )
+                stored = store_media_bytes(
+                    db=db,
+                    user_id=user.id,
+                    data=video_path.read_bytes(),
+                    content_type="video/mp4",
+                    filename="reel.mp4",
+                )
+            except VideoGenerationError as exc:
+                raise HTTPException(
+                    status_code=502,
+                    detail=str(exc),
+                ) from exc
+    except BillingLimitExceeded as exc:
+        raise billing_http_error(exc) from exc
     finally:
         video_path.unlink(missing_ok=True)
 
@@ -190,8 +209,16 @@ async def generate_video_endpoint(
     )
 
 
-@router.post("/generate-image", response_model=GenerateImageResponse)
-async def generate_image_endpoint(req: GenerateImageRequest) -> GenerateImageResponse:
+@router.post(
+    "/generate-image",
+    response_model=GenerateImageResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
+async def generate_image_endpoint(
+    req: GenerateImageRequest,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_current_user_optional),
+) -> GenerateImageResponse:
     """Generate an AI image and return its public URL.
 
     Uses the provider fallback chain: if the primary provider errors, times
@@ -200,11 +227,22 @@ async def generate_image_endpoint(req: GenerateImageRequest) -> GenerateImageRes
 
     With verify=False the primary is returned unchecked and `verified` is
     False — the caller is being handed a guess, not a confirmed source.
+
+    Signed-in callers are metered for image generation; anonymous calls are
+    only possible when the deployment allows unauthenticated generation.
     """
     try:
-        url, provider = await generate_with_fallback(
-            req.prompt, verify=req.verify, width=req.width, height=req.height
-        )
+        if user is None:
+            url, provider = await generate_with_fallback(
+                req.prompt, verify=req.verify, width=req.width, height=req.height
+            )
+        else:
+            with metered(db, user, "image_generation", meta={"route": "generate_image"}):
+                url, provider = await generate_with_fallback(
+                    req.prompt, verify=req.verify, width=req.width, height=req.height
+                )
+    except BillingLimitExceeded as exc:
+        raise billing_http_error(exc) from exc
     except ImageError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     # Remaining sources, so the client keeps a safety net even post-verify.
@@ -239,7 +277,11 @@ class StockImagesResponse(BaseModel):
     results: list[StockImage]
 
 
-@router.get("/stock-images", response_model=StockImagesResponse)
+@router.get(
+    "/stock-images",
+    response_model=StockImagesResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def stock_images_endpoint(query: str, per_page: int = 12) -> StockImagesResponse:
     """Search a free stock-photo provider for `query`."""
     if not query.strip():
@@ -333,7 +375,11 @@ class ComposeImagesResponse(BaseModel):
     carousel: bool
 
 
-@router.post("/generate-images", response_model=ComposeImagesResponse)
+@router.post(
+    "/generate-images",
+    response_model=ComposeImagesResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def generate_images_endpoint(
     req: ComposeImagesRequest,
     db: Session = Depends(get_db),
@@ -475,7 +521,11 @@ class ExtractResponse(BaseModel):
     source: str | None = None
 
 
-@router.post("/extract", response_model=ExtractResponse)
+@router.post(
+    "/extract",
+    response_model=ExtractResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def extract_endpoint(req: ExtractUrlRequest) -> ExtractResponse:
     """Extract readable text from a web page or YouTube link."""
     try:
@@ -485,7 +535,11 @@ async def extract_endpoint(req: ExtractUrlRequest) -> ExtractResponse:
     return ExtractResponse(**data)
 
 
-@router.post("/extract-file", response_model=ExtractResponse)
+@router.post(
+    "/extract-file",
+    response_model=ExtractResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def extract_file_endpoint(file: UploadFile = File(...)) -> ExtractResponse:
     """Extract text from an uploaded PDF / DOCX / TXT document."""
     raw = await file.read()
@@ -520,7 +574,11 @@ class GeneratedArticle(BaseModel):
     model: str
 
 
-@router.post("/generate-article", response_model=GeneratedArticle)
+@router.post(
+    "/generate-article",
+    response_model=GeneratedArticle,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def generate_article_endpoint(
     req: GenerateArticleRequest,
     db: Session = Depends(get_db),
@@ -569,7 +627,11 @@ class TemplateContentResponse(BaseModel):
     content: dict[str, str]
 
 
-@router.post("/generate-template-content", response_model=TemplateContentResponse)
+@router.post(
+    "/generate-template-content",
+    response_model=TemplateContentResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def generate_template_content_endpoint(
     req: TemplateContentRequest,
     db: Session = Depends(get_db),
@@ -624,7 +686,11 @@ class ImageEditResponse(BaseModel):
     needs_regeneration: bool = False
 
 
-@router.post("/image-edit", response_model=ImageEditResponse)
+@router.post(
+    "/image-edit",
+    response_model=ImageEditResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def image_edit_endpoint(
     req: ImageEditRequest,
     db: Session = Depends(get_db),
@@ -663,7 +729,11 @@ class AssistResponse(BaseModel):
     result: str
 
 
-@router.post("/assist", response_model=AssistResponse)
+@router.post(
+    "/assist",
+    response_model=AssistResponse,
+    dependencies=[Depends(require_feature_optional("generator"))],
+)
 async def assist_endpoint(req: AssistRequest) -> AssistResponse:
     """Apply an optional AI edit to existing text (Improve, Rewrite, Translate…)."""
     try:
@@ -677,7 +747,7 @@ async def assist_endpoint(req: AssistRequest) -> AssistResponse:
     return AssistResponse(result=result)
 
 
-@router.get("/meta")
+@router.get("/meta", dependencies=[Depends(require_feature_optional("generator"))])
 def meta() -> dict:
     """Dropdown options + active provider, for the frontend to consume."""
     return {

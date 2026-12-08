@@ -1,6 +1,6 @@
 """Provider contracts for Video Studio's media AI.
 
-AutoSocial already abstracts text generation (app/services/providers) and image
+Xelobot already abstracts text generation (app/services/providers) and image
 generation (app/services/image_service). Video Studio adds two more kinds of
 model, and they get the same treatment for the same reason: the free provider
 that works today is not the provider this will ship on forever, and swapping one

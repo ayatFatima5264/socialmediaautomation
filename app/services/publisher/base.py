@@ -18,6 +18,7 @@ class PublishResult:
     success: bool
     external_id: str | None = None  # the post id returned by the platform
     error: str | None = None
+    simulated: bool = False  # true means no external platform accepted a post
 
 
 class BasePublisher(ABC):

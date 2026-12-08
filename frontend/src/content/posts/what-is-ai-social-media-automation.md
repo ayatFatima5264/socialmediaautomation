@@ -137,7 +137,7 @@ You do not need a large stack. Look for four things:
 - **Planning, not just generation** — can it build a balanced calendar, or only produce one post at a time?
 - **An approval step** — can you review a queue before anything goes live?
 
-If a tool covers those four, you can build a complete workflow around it. [AutoSocial AI](/) was built around exactly this shape: describe your business once, generate a full 7, 15, or 30-day plan with captions and images, review the queue, and let it publish across your connected networks. You can see the full breakdown on the [features page](/features), and the [pricing page](/pricing) shows what the free tier covers.
+If a tool covers those four, you can build a complete workflow around it. [Xelobot](/) was built around exactly this shape: describe your business once, generate a full 7, 15, or 30-day plan with captions and images, review the queue, and let it publish across your connected networks. You can see the full breakdown on the [features page](/features), and the [pricing page](/pricing) shows what the free tier covers.
 
 ## Frequently Asked Questions
 
@@ -169,4 +169,4 @@ The businesses getting the most from it are not the ones publishing the most. Th
 
 Start small. Write your brand brief. Generate two weeks. Edit every post. Review what worked. That is the whole method, and it works whether you are a solo founder or a nine-client agency.
 
-**Ready to try it?** [Create a free AutoSocial AI account](/register) and generate your first AI content plan in a few minutes — captions, images, and scheduling included. No credit card required, and you can review every post before anything publishes. If you would rather talk it through first, [get in touch](/contact) — we are happy to help you figure out whether it fits your workflow.
+**Ready to try it?** [Create a free Xelobot account](/register) and generate your first AI content plan in a few minutes — captions, images, and scheduling included. No credit card required, and you can review every post before anything publishes. If you would rather talk it through first, [get in touch](/contact) — we are happy to help you figure out whether it fits your workflow.

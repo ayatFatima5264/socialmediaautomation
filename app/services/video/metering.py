@@ -1,6 +1,6 @@
 """Usage metering for Video Studio.
 
-Video Studio is the first part of AutoSocial where an action has a real marginal
+Video Studio is the first part of Xelobot where an action has a real marginal
 cost. This module records those actions and answers "how much has this user used
 this month" — nothing more.
 

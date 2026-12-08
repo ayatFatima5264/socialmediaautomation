@@ -33,7 +33,7 @@ const RATIOS = {
 
 // Matches the artwork's own backdrop, so the bands `meet` leaves around a
 // portrait scene read as part of the image rather than as empty space.
-const FRAME_BG = '#F3EDE3'
+const FRAME_BG = '#F1F3FB'
 
 export default function PreviewStage({
   art,

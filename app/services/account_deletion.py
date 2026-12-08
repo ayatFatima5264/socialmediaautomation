@@ -32,12 +32,16 @@ from sqlalchemy import delete, inspect, select
 from sqlalchemy.orm import Session
 
 from app.models.ad_campaign import AdCampaign
+from app.models.analytics import AnalyticsAccountDaily, AnalyticsPostMetric, AnalyticsSyncRun
+from app.models.autopilot import AutopilotActivity, AutopilotAutomation, AutopilotRun
+from app.models.billing import BillingEvent, BillingUsage, Subscription
 from app.models.business_profile import BusinessProfile
 from app.models.campaign_asset import CampaignAsset
 from app.models.content_plan import ContentPlan, PlannerSettings
 from app.models.media_asset import MediaAsset
 from app.models.music_track import MusicTrack
 from app.models.pending_connection import PendingConnection
+from app.models.agent import AgentAction, AgentAuditLog, AgentMessage, AgentSession
 from app.models.post import Post
 from app.models.social_account import SocialAccount
 from app.models.usage_event import UsageEvent
@@ -81,7 +85,24 @@ _USER_OWNED = (
     BusinessProfile,
     MediaAsset,
     PendingConnection,
+    # ---- Analytics / billing / autopilot ---------------------------------
+    # Analytics rows reference posts/social accounts and subscriptions/events
+    # reference users; remove them before the referenced rows disappear.
+    AnalyticsPostMetric,
+    AnalyticsAccountDaily,
+    AnalyticsSyncRun,
+    AutopilotActivity,
+    AutopilotAutomation,
+    BillingEvent,
+    BillingUsage,
+    Subscription,
     SocialAccount,
+    # ---- Agent foundation ------------------------------------------------
+    # Audit logs/actions/messages reference sessions; delete children first.
+    AgentAuditLog,
+    AgentAction,
+    AgentMessage,
+    AgentSession,
     # ---- Video Studio ----------------------------------------------------
     VideoRender,
     UsageEvent,
@@ -93,6 +114,12 @@ _USER_OWNED = (
     MusicTrack,
     VideoAsset,
     VideoProject,
+)
+
+# Tables owned by the user but keyed through another user-owned table rather
+# than a direct `user_id` column. Each entry is (model, owner_model, owner_fk).
+_AUTOMATION_OWNED = (
+    (AutopilotRun, AutopilotAutomation, AutopilotRun.automation_id),
 )
 
 
@@ -119,6 +146,13 @@ def delete_user_account(db: Session, user: User) -> dict[str, int]:
         result = db.execute(
             delete(model).where(model.project_id.in_(project_ids))
         )
+        removed[model.__tablename__] = result.rowcount or 0
+
+    automation_ids = select(AutopilotAutomation.id).where(
+        AutopilotAutomation.user_id == user_id
+    )
+    for model, _owner_model, owner_fk in _AUTOMATION_OWNED:
+        result = db.execute(delete(model).where(owner_fk.in_(automation_ids)))
         removed[model.__tablename__] = result.rowcount or 0
 
     for model in _USER_OWNED:
@@ -185,7 +219,14 @@ def _delete_stored_objects(db: Session, user_id: int) -> int:
 
 def user_owned_tables() -> set[str]:
     """Table names this module deletes from. Used by the coverage test."""
-    return {model.__tablename__ for model in (*_USER_OWNED, *_PROJECT_OWNED)}
+    return {
+        model.__tablename__
+        for model in (
+            *_USER_OWNED,
+            *_PROJECT_OWNED,
+            *(model for model, _, _ in _AUTOMATION_OWNED),
+        )
+    }
 
 
 def tables_referencing_users(db: Session) -> set[str]:

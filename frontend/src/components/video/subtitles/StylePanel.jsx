@@ -342,7 +342,7 @@ export default function StylePanel({ style, options, onChange, sampleText }) {
           <div className="pl-6">
             <Colour
               label="Highlight colour"
-              value={style.highlight_color || '#159A68'}
+              value={style.highlight_color || '#6C3BFF'}
               onChange={(highlight_color) => set({ highlight_color })}
             />
             <p className="mt-1 text-xs text-muted">

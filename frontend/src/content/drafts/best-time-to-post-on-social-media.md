@@ -181,4 +181,4 @@ The best time to post is when your specific audience is receptive — which your
 
 But keep it in proportion. Timing is a modest optimisation sitting sixth on the list of things that determine whether your content works. Fix your hooks, publish consistently, be specific, and reply to comments. Then, if you still want the extra few percent, run the four-week test.
 
-**Want consistency handled so you can focus on the content?** [Try AutoSocial AI free](/register) — schedule a full plan across every platform at the times you choose, and review the calendar before anything goes live. No credit card required. See the [features](/features) or browse more guides on the [blog](/blog).
+**Want consistency handled so you can focus on the content?** [Try Xelobot free](/register) — schedule a full plan across every platform at the times you choose, and review the calendar before anything goes live. No credit card required. See the [features](/features) or browse more guides on the [blog](/blog).

@@ -66,7 +66,7 @@ export const VIDEO_TOOLS = [
     built: true,
     to: '/video/create',
     longDescription:
-      'Pick how you want to begin and the platform you are making for. Video Studio sets up the canvas, the caption style and the storyboard, and opens the project ready to work on.',
+      'Pick how you want to begin and the platform you are making for. Video Agent sets up the canvas, the caption style and the storyboard, and opens the project ready to work on.',
   },
   {
     slug: 'script',
@@ -106,7 +106,7 @@ export const VIDEO_TOOLS = [
     icon: 'scissors',
     built: true,
     longDescription:
-      'Upload a long recording and Video Studio transcribes it, finds the moments worth clipping, and builds a short project from each one — already sized for Shorts, Reels and TikTok.',
+      'Upload a long recording and Video Agent transcribes it, finds the moments worth clipping, and builds a short project from each one — already sized for Shorts, Reels and TikTok.',
     capabilities: [
       'Transcription with speaker detection',
       'AI-picked moments, each editable before rendering',
@@ -172,7 +172,7 @@ export const VIDEO_TOOLS = [
   {
     slug: 'media',
     name: 'Media Library',
-    description: 'Every file Video Studio can use, in one place.',
+    description: 'Every file Video Agent can use, in one place.',
     category: 'assets',
     tint: 'slate',
     icon: 'image',
@@ -345,7 +345,7 @@ export function isVideoPath(path) {
 
 export function videoRouteTitle(path) {
   if (!isVideoPath(path)) return null
-  if (path === VIDEO_BASE_PATH) return 'Video Studio'
+  if (path === VIDEO_BASE_PATH) return 'Video Agent'
 
   const rest = path.slice(VIDEO_BASE_PATH.length + 1)
 
@@ -360,5 +360,5 @@ export function videoRouteTitle(path) {
   if (rest === 'ai') return 'AI Video'
 
   const tool = BY_SLUG.get(rest)
-  return tool ? tool.name : 'Video Studio'
+  return tool ? tool.name : 'Video Agent'
 }

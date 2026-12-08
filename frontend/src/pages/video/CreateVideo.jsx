@@ -157,7 +157,7 @@ export default function CreateVideo() {
         title="Create Video"
         subtitle="Choose how you want to start."
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
       />
 
       <section className="mb-7">

@@ -30,7 +30,7 @@ export default function Login() {
     }
   }
 
-  return <AuthShell title="Welcome back" subtitle="Sign in to your AI post studio">
+  return <AuthShell title="Welcome back" subtitle="Sign in to your Xelobot workspace">
     <form onSubmit={submit} className="space-y-4">
       <div>
         <label className="label">Email</label>
@@ -102,20 +102,37 @@ export function PasswordField({ value, onChange, placeholder, autoComplete = 'cu
 
 export function AuthShell({ title, subtitle, children }) {
   return (
-    <div className="app-bg grid min-h-screen place-items-center p-4">
+    <div className="relative min-h-screen overflow-hidden bg-page p-4">
       {/* Titles all four auth routes. They are served the noindex 404 shell
           like the rest of the private app, so without this the tab reads
           "Page Not Found" on a working sign-in form. */}
       <Seo />
-      <div className="w-full max-w-md">
-        <Link to="/" className="mb-6 flex items-center justify-center gap-2">
-          <Logo size={40} />
-          <span className="text-xl font-bold">AutoSocial AI</span>
-        </Link>
-        <div className="card p-7">
-          <h1 className="text-2xl font-bold">{title}</h1>
-          <p className="mb-6 mt-1 text-sm text-muted">{subtitle}</p>
-          {children}
+
+      {/* Soft brand atmosphere behind the card. Purely decorative. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            'radial-gradient(36rem 26rem at 15% 0%, rgba(108,59,255,0.16), transparent 62%), radial-gradient(34rem 26rem at 85% 100%, rgba(37,131,255,0.16), transparent 62%)',
+        }}
+      />
+
+      <div className="relative grid min-h-[calc(100vh-2rem)] place-items-center">
+        <div className="w-full max-w-md">
+          <Link to="/" className="mb-6 flex items-center justify-center" aria-label="Xelobot home">
+            {/* Full logo lockup - no duplicate wordmark beside it. */}
+            <Logo size={38} />
+          </Link>
+          <div className="rounded-2xl border border-line bg-surface p-7 shadow-[0_24px_60px_-30px_rgba(11,16,36,0.35)]">
+            <div className="mb-5 h-1 w-12 rounded-full gradient-brand" />
+            <h1 className="text-2xl font-bold tracking-tight text-body">{title}</h1>
+            <p className="mb-6 mt-1 text-sm text-muted">{subtitle}</p>
+            {children}
+          </div>
+          <p className="mt-6 text-center text-xs text-muted">
+            © 2026 Xelobot. All rights reserved.
+          </p>
         </div>
       </div>
     </div>

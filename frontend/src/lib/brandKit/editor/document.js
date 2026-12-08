@@ -172,12 +172,12 @@ export function newShapeLayer(kind) {
 
   if (kind === 'rectangle') {
     return createLayer(LAYER_TYPES.RECT, {
-      ...common, ...centred(0.4, 0.25), fill: '#1f8a5b', radius: 0.01,
+      ...common, ...centred(0.4, 0.25), fill: '#6c3bff', radius: 0.01,
     })
   }
   if (kind === 'circle') {
     return createLayer(LAYER_TYPES.ELLIPSE, {
-      ...common, ...centred(0.3, 0.3), square: true, fill: '#1f8a5b',
+      ...common, ...centred(0.3, 0.3), square: true, fill: '#6c3bff',
     })
   }
   if (kind === 'line') {

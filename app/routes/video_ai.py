@@ -44,10 +44,17 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
-from app.api_errors import provider_http_error
+from app.api_errors import billing_http_error, provider_http_error
 from app.config import settings
 from app.core.deps import get_current_user
 from app.database import get_db
+from app.services.billing.service import (
+    BillingLimitExceeded,
+    commit,
+    metered,
+    refund,
+    reserve,
+)
 from app.models.user import User
 from app.models.video_asset import VideoAsset
 from app.models.video_project import VideoProject
@@ -186,7 +193,9 @@ def ai_options(user: User = Depends(get_current_user)) -> AIOptions:
 
 @router.post("/ai/script", response_model=ScriptDocument)
 async def write_script(
-    body: ScriptBrief, user: User = Depends(get_current_user)
+    body: ScriptBrief,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> ScriptDocument:
     """Write a script without creating anything.
 
@@ -196,7 +205,10 @@ async def write_script(
     """
     try:
         brief = scripting.build_brief(**body.model_dump())
-        script = await scripting.generate_script(brief)
+        with metered(db, user, "text_generation", meta={"route": "video_script"}):
+            script = await scripting.generate_script(brief)
+    except BillingLimitExceeded as exc:
+        raise billing_http_error(exc) from exc
     except scripting.ScriptError as exc:
         raise _http(exc) from exc
 
@@ -224,7 +236,9 @@ def _brief_from(stored: dict) -> dict:
 
 @router.post("/ai/script/section", response_model=ScriptDocument)
 async def rewrite_script_section(
-    body: ScriptSectionRewrite, user: User = Depends(get_current_user)
+    body: ScriptSectionRewrite,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
 ) -> ScriptDocument:
     """Rewrite one section of a script and hand back the whole document.
 
@@ -244,9 +258,12 @@ async def rewrite_script_section(
 
     try:
         brief = scripting.build_brief(**_brief_from(stored))
-        updated = await scripting.regenerate_section(
-            brief, script, body.section, point_id=body.point_id
-        )
+        with metered(db, user, "text_generation", meta={"route": "video_script_section"}):
+            updated = await scripting.regenerate_section(
+                brief, script, body.section, point_id=body.point_id
+            )
+    except BillingLimitExceeded as exc:
+        raise billing_http_error(exc) from exc
     except scripting.ScriptError as exc:
         raise _http(exc) from exc
 
@@ -330,11 +347,14 @@ async def regenerate_script(
 
     try:
         brief = scripting.build_brief(**brief_input)
-        script = await scripting.generate_script(brief)
+        with metered(db, user, "text_generation", meta={"route": "video_script_regenerate"}):
+            script = await scripting.generate_script(brief)
+            project_service.update_project(db, project=project, patch={"script": script})
+    except BillingLimitExceeded as exc:
+        raise billing_http_error(exc) from exc
     except scripting.ScriptError as exc:
         raise _http(exc) from exc
 
-    project_service.update_project(db, project=project, patch={"script": script})
     return ScriptDocument(**script)
 
 
@@ -379,8 +399,15 @@ async def generate_scenes(
             script, total_seconds=body.total_seconds
         )
         if body.describe_visuals:
-            scenes = await storyboard.describe_visuals(scenes, script=script)
-        storyboard.apply_scenes(db, project=project, scenes=scenes)
+            with metered(
+                db, user, "text_generation", meta={"route": "video_scenes_generate"}
+            ):
+                scenes = await storyboard.describe_visuals(scenes, script=script)
+                storyboard.apply_scenes(db, project=project, scenes=scenes)
+        else:
+            storyboard.apply_scenes(db, project=project, scenes=scenes)
+    except BillingLimitExceeded as exc:
+        raise billing_http_error(exc) from exc
     except storyboard.StoryboardError as exc:
         raise _http(exc) from exc
 
@@ -515,7 +542,7 @@ async def generate_visual(
 
     try:
         await visuals.attach_visual(
-            db, project=project, scene=row, strategy=body.strategy
+            db, project=project, scene=row, strategy=body.strategy, user=user
         )
     except visuals.VisualError as exc:
         raise _http(exc) from exc
@@ -568,18 +595,23 @@ async def generate_scene_voice(
         voice_id = candidates[0].id
 
     try:
-        asset, _ = await voice_service.synthesize(
-            db,
-            user_id=user.id,
-            text=text,
-            voice_id=voice_id,
-            rate=body.rate,
-            pitch=body.pitch,
-            volume=body.volume,
-            style=body.style,
-            project_id=project.id,
-            title=f"{(row.title or 'Scene')[:40]} — narration",
-        )
+        with metered(
+            db, user, "voice_generation", meta={"route": "video_scene_voice"}
+        ):
+            asset, _ = await voice_service.synthesize(
+                db,
+                user_id=user.id,
+                text=text,
+                voice_id=voice_id,
+                rate=body.rate,
+                pitch=body.pitch,
+                volume=body.volume,
+                style=body.style,
+                project_id=project.id,
+                title=f"{(row.title or 'Scene')[:40]} — narration",
+            )
+    except BillingLimitExceeded as exc:
+        raise billing_http_error(exc) from exc
     except (
         voice_service.VoiceError,
         UsageLimitExceeded,
@@ -746,47 +778,64 @@ async def create_ai_project(
     What comes back is a project that already exists in the projects list, with
     a script the user can rewrite and scenes they can edit.
     """
-    try:
-        brief = scripting.build_brief(
-            **body.model_dump(exclude={"name", "script"})
-        )
-        if body.script:
-            # Written and edited elsewhere — Script Studio. Regenerating it here
-            # would throw away the edits that made the user want to keep it.
-            script = scripting.sanitize_document(dict(body.script))
-            script.setdefault("brief", brief)
-            script["estimated_seconds"] = scripting.estimated_duration(script)
-            target = brief["duration_seconds"]
-            script["fits_budget"] = (
-                not target or script["estimated_seconds"] <= target * 1.15
+    reservation = None
+    if not body.script:
+        try:
+            reservation = reserve(
+                db, user, "text_generation", meta={"route": "video_ai_project"}
             )
-        else:
-            script = await scripting.generate_script(brief)
-    except scripting.ScriptError as exc:
-        raise _http(exc) from exc
+        except BillingLimitExceeded as exc:
+            raise billing_http_error(exc) from exc
 
     try:
-        project = project_service.create_project(
-            db,
-            user_id=user.id,
-            name=(body.name or script.get("title") or brief["topic"])[:200],
-            project_type="ai",
-            platform=brief["platform"],
-            apply_brand=True,
-        )
-    except project_service.ProjectError as exc:
-        raise _http(exc) from exc
+        try:
+            brief = scripting.build_brief(
+                **body.model_dump(exclude={"name", "script"})
+            )
+            if body.script:
+                # Written and edited elsewhere — Script Studio. Regenerating it here
+                # would throw away the edits that made the user want to keep it.
+                script = scripting.sanitize_document(dict(body.script))
+                script.setdefault("brief", brief)
+                script["estimated_seconds"] = scripting.estimated_duration(script)
+                target = brief["duration_seconds"]
+                script["fits_budget"] = (
+                    not target or script["estimated_seconds"] <= target * 1.15
+                )
+            else:
+                script = await scripting.generate_script(brief)
+        except scripting.ScriptError as exc:
+            raise _http(exc) from exc
 
-    project_service.update_project(db, project=project, patch={"script": script})
+        try:
+            project = project_service.create_project(
+                db,
+                user_id=user.id,
+                name=(body.name or script.get("title") or brief["topic"])[:200],
+                project_type="ai",
+                platform=brief["platform"],
+                apply_brand=True,
+            )
+        except project_service.ProjectError as exc:
+            raise _http(exc) from exc
 
-    try:
-        scenes = storyboard.scenes_from_script(script)
-        scenes = await storyboard.describe_visuals(scenes, script=script)
-        storyboard.apply_scenes(db, project=project, scenes=scenes)
-    except storyboard.StoryboardError as exc:
-        # The project and its script survive — the user can fix the script and
-        # build the scenes themselves rather than losing the generation.
-        logger.warning("Storyboard failed for new project %s: %s", project.id, exc)
+        project_service.update_project(db, project=project, patch={"script": script})
+
+        try:
+            scenes = storyboard.scenes_from_script(script)
+            scenes = await storyboard.describe_visuals(scenes, script=script)
+            storyboard.apply_scenes(db, project=project, scenes=scenes)
+        except storyboard.StoryboardError as exc:
+            # The project and its script survive — the user can fix the script and
+            # build the scenes themselves rather than losing the generation.
+            logger.warning("Storyboard failed for new project %s: %s", project.id, exc)
+    except Exception:
+        if reservation is not None:
+            refund(db, reservation, "AI project creation failed")
+        raise
+    else:
+        if reservation is not None:
+            commit(db, reservation)
 
     rows = storyboard.load_scenes(db, project.id)
 

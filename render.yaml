@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# Render Blueprint for the AutoSocial AI backend + managed PostgreSQL.
+# Render Blueprint for the Xelobot backend + managed PostgreSQL.
 # Deploy: push to GitHub, then Render Dashboard → New → Blueprint → pick this repo.
 #
 # Secrets are NOT stored here. Anything marked `sync: false` must be filled in
@@ -12,8 +12,11 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     # Free web services sleep after ~15 min idle — the background scheduler
-    # would stop and scheduled posts publish late. Use an always-on paid plan
-    # for reliable auto-publishing. Keep to ONE instance (no distributed lock).
+    # would stop and scheduled posts publish late. Use an always-on plan for
+    # timely auto-publishing. Each web process starts a scheduler loop; database
+    # conditional claims prevent the same post/run from executing concurrently,
+    # but an interrupted platform request can still have an unknown external
+    # outcome and is held for review rather than retried automatically.
     plan: free
     branch: main
     healthCheckPath: /
@@ -106,7 +109,7 @@ services:
       # The From header. Gmail rewrites this to the authenticated account, so
       # keep it the same address or mail is rejected.
       - key: SMTP_FROM
-        value: AutoSocial AI <autosocialai5264@gmail.com>
+        value: Xelobot <autosocialai5264@gmail.com>
       # Where contact-form submissions are forwarded.
       - key: CONTACT_TO_EMAIL
         value: autosocialai5264@gmail.com

@@ -3,7 +3,7 @@
 `assets.py` is the ingest door and the query layer. This module is the part
 that makes those rows a *library*: it says where a file is being used, refuses
 to delete one that is holding a project together, and brings in the images the
-rest of AutoSocial already has.
+rest of Xelobot already has.
 
 Three things live here and nowhere else.
 
@@ -20,7 +20,7 @@ told. The references are all `ON DELETE SET NULL`, so a forced delete leaves
 the scene or the layer in place with nothing in it — a hole the user can fill,
 rather than a scene that vanished.
 
-**Importing.** AutoSocial already has a media library: `media_assets`, the
+**Importing.** Xelobot already has a media library: `media_assets`, the
 images uploaded from the post composer, which live as bytes in Postgres and are
 published by URL. Video Studio's assets live in object storage. The two cannot
 be one table without either putting rendered video in Postgres or rewriting how
@@ -183,7 +183,7 @@ def rename(db: Session, asset: VideoAsset, *, title: str) -> VideoAsset:
 
 
 # ---------------------------------------------------------------------------
-# The rest of AutoSocial's media library
+# The rest of Xelobot's media library
 # ---------------------------------------------------------------------------
 
 

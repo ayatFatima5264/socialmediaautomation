@@ -293,7 +293,7 @@ export default function ExportPanel({ projectId, projectName, duration, onOpenTi
                 <span
                   className={
                     row.status === 'completed'
-                      ? 'text-emerald-600'
+                      ? 'text-sky-600'
                       : row.status === 'failed'
                         ? 'text-rose-600'
                         : 'text-muted'

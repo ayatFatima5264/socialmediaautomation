@@ -64,6 +64,8 @@ log = logging.getLogger(__name__)
 #: reason without parsing an English sentence.
 CONFIG_ERROR_CODE = "provider_not_configured"
 USAGE_ERROR_CODE = "usage_limit_exceeded"
+BILLING_LIMIT_CODE = "billing_limit_exceeded"
+BILLING_DISABLED_CODE = "billing_disabled"
 UNSUPPORTED_VOICE_CODE = "unsupported_voice"
 UPSTREAM_ERROR_CODE = "provider_unavailable"
 EMPTY_OUTPUT_CODE = "provider_empty_response"
@@ -186,6 +188,25 @@ def http_error(exc: Exception) -> HTTPException:
         detail=failure.message,
         headers={"X-Error-Code": failure.code},
     )
+
+
+def billing_http_error(exc: Exception) -> HTTPException:
+    """The plan-limit failure, as a 402 the client can branch on."""
+    from app.services.billing.service import BillingLimitExceeded, BillingNotConfigured
+
+    if isinstance(exc, BillingNotConfigured):
+        return HTTPException(
+            status_code=503,
+            detail=str(exc),
+            headers={"X-Error-Code": CONFIG_ERROR_CODE},
+        )
+    if isinstance(exc, BillingLimitExceeded):
+        return HTTPException(
+            status_code=402,
+            detail=str(exc),
+            headers={"X-Error-Code": BILLING_LIMIT_CODE},
+        )
+    return HTTPException(status_code=402, detail=str(exc))
 
 
 def empty_output(what: str) -> HTTPException:

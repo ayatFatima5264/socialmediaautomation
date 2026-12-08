@@ -27,9 +27,9 @@ export const PLANS = [
     highlight: false,
     features: [
       '30 AI generations / month',
-      'AI Planner — 7-day plans',
+      'Planner Agent — 7-day plans',
       '1 connected account',
-      'AI captions & hashtags',
+      'Captions & hashtags, written for you',
       'Basic scheduling',
       'Draft management',
     ],
@@ -44,10 +44,10 @@ export const PLANS = [
     to: '/register',
     highlight: true,
     features: [
-      'Unlimited AI generations',
-      'AI Planner — 7, 15 & 30-day plans',
+      'Higher AI generation limits',
+      'Planner Agent — 7, 15 & 30-day plans',
       'Up to 5 connected accounts',
-      'AI images & carousels',
+      'Image Agent — images & carousels',
       'Calendar & smart scheduling',
       'Business profile personalization',
       'Priority support',
@@ -95,15 +95,15 @@ export const ENTERPRISE = {
 // `soon: true` marks a row whose paid-plan values are not built yet, so the
 // table can render them as unavailable rather than as a feature you can use.
 export const COMPARISON = [
-  { label: 'AI generations', free: '30 / mo', pro: 'Unlimited', business: 'Unlimited', enterprise: 'Unlimited' },
-  { label: 'AI Planner (7 / 15 / 30-day)', free: '7-day', pro: true, business: true, enterprise: true },
+  { label: 'AI generations', free: '30 / mo', pro: 'Higher', business: 'Higher', enterprise: 'Custom volume' },
+  { label: 'Planner Agent (7 / 15 / 30-day)', free: '7-day', pro: true, business: true, enterprise: true },
   { label: 'Connected accounts', free: '1', pro: '5', business: '20', enterprise: 'Unlimited' },
-  { label: 'AI captions & hashtags', free: true, pro: true, business: true, enterprise: true },
-  { label: 'AI images & carousels', free: false, pro: true, business: true, enterprise: true },
+  { label: 'Caption & hashtag writing', free: true, pro: true, business: true, enterprise: true },
+  { label: 'Image Agent (images & carousels)', free: false, pro: true, business: true, enterprise: true },
   { label: 'Smart scheduler & calendar', free: 'Basic', pro: true, business: true, enterprise: true },
   { label: 'Business profile personalization', free: false, pro: true, business: true, enterprise: true },
   { label: 'Team collaboration', free: false, pro: false, business: 'In development', enterprise: 'In development', soon: true },
-  { label: 'Analytics dashboard', free: false, pro: false, business: 'In development', enterprise: 'In development', soon: true },
+  { label: 'Analytics dashboard', free: true, pro: true, business: true, enterprise: true },
   { label: 'SSO & advanced security', free: false, pro: false, business: false, enterprise: true },
   { label: 'Support', free: 'Community', pro: 'Priority', business: 'Priority', enterprise: 'Dedicated' },
 ]

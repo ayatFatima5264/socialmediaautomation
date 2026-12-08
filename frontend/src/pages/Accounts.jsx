@@ -162,7 +162,7 @@ export default function Accounts() {
       <h1 className="flex items-center gap-2 text-lg font-bold">
         Social Accounts
         <HelpTip label="About Social Accounts">
-          Connect one account per platform to publish across all of them from one place.
+          Connect one account per platform so Xelobot can prepare and publish across all of them from one place.
         </HelpTip>
       </h1>
 
@@ -299,8 +299,8 @@ function EmptyState() {
       </div>
       <h3 className="text-lg font-semibold">No social accounts connected yet.</h3>
       <p className="max-w-md text-sm text-muted">
-        Connect your social media accounts to start publishing posts across
-        multiple platforms from one place.
+        Connect your accounts so Xelobot can prepare, schedule and publish posts,
+        and read the metrics your platforms make available.
       </p>
     </div>
   )

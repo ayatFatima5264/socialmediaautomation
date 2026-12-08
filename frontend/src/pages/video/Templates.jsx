@@ -340,7 +340,7 @@ export default function Templates() {
         title="Templates"
         subtitle="Ready-made starting points. Picking one creates a project you can edit."
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
       />
 
       <div className="card mb-5 flex flex-col gap-3 p-3">

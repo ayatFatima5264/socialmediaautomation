@@ -625,7 +625,7 @@ async def _search_openverse(client: httpx.AsyncClient, query: str, per_page: int
             "license_type": "commercial",  # safe for social use
             "mature": "false",
         },
-        headers={"User-Agent": "AutoSocialAI/1.0 (+https://autosocial.ai)"},
+        headers={"User-Agent": "XelobotAI/1.0 (+https://xelobot.com)"},
     )
     r.raise_for_status()
     items = r.json().get("results", []) or []

@@ -191,4 +191,4 @@ Pick four ideas from this list. Assign them to Monday, Wednesday, Friday, and on
 
 That is enough to keep an Instagram account genuinely useful for a year — and useful, specific, consistent content is what actually grows a small business account.
 
-**Want the posting handled?** [Start free with AutoSocial AI](/register) — turn your ideas into captions and images, then schedule a full month across Instagram and your other accounts. No credit card required. See the [features](/features) or read more on the [blog](/blog).
+**Want the posting handled?** [Start free with Xelobot](/register) — turn your ideas into captions and images, then schedule a full month across Instagram and your other accounts. No credit card required. See the [features](/features) or read more on the [blog](/blog).

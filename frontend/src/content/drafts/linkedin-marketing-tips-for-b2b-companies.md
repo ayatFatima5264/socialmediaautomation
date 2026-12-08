@@ -182,4 +182,4 @@ Get your founder posting personally. Write about problems precisely, take positi
 
 Do that and LinkedIn becomes the channel where your buyers already know who you are before they ever fill in a form.
 
-**Want to keep the cadence without the overhead?** [Try AutoSocial AI free](/register) — draft, adapt, and schedule LinkedIn content alongside your other channels, with a review step before anything publishes. No credit card required. See the [features](/features), or [get in touch](/contact) to talk through your setup.
+**Want to keep the cadence without the overhead?** [Try Xelobot free](/register) — draft, adapt, and schedule LinkedIn content alongside your other channels, with a review step before anything publishes. No credit card required. See the [features](/features), or [get in touch](/contact) to talk through your setup.

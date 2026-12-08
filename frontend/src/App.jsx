@@ -7,6 +7,8 @@ import Register from './pages/Register.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import ResetPassword from './pages/ResetPassword.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import Analytics from './pages/Analytics.jsx'
+import Billing from './pages/Billing.jsx'
 import Generator from './pages/Generator.jsx'
 import CreatePost from './pages/CreatePost.jsx'
 import Scheduler from './pages/Scheduler.jsx'
@@ -16,6 +18,8 @@ import Settings from './pages/Settings.jsx'
 import Onboarding from './pages/Onboarding.jsx'
 import BusinessProfile from './pages/BusinessProfile.jsx'
 import ContentPlanner from './pages/ContentPlanner.jsx'
+import Agent from './pages/Agent.jsx'
+import Autopilot from './pages/Autopilot.jsx'
 // AI Ads Studio — a self-contained module for advertising campaigns. Separate
 // from the AI Generator (organic posts) in pages, components, state and routes.
 import AdsStudio from './pages/ads/AdsStudio.jsx'
@@ -73,6 +77,13 @@ function RequireOnboarding({ children }) {
   return children
 }
 
+// Hides a route the signed-in user is not allowed to use. The backend enforces
+// the same gate; redirecting here keeps the sidebar and deep links consistent.
+function FeatureGate({ feature, children }) {
+  const { features } = useAuth()
+  return features?.[feature] ? children : <Navigate to="/dashboard" replace />
+}
+
 export default function App() {
   return (
     // The fallback only shows while a lazily-loaded module is in flight,
@@ -125,8 +136,12 @@ export default function App() {
         }
       >
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/planner" element={<ContentPlanner />} />
-        <Route path="/generate" element={<Generator />} />
+        <Route path="/analytics" element={<FeatureGate feature="analytics"><Analytics /></FeatureGate>} />
+        <Route path="/billing" element={<FeatureGate feature="billing"><Billing /></FeatureGate>} />
+        <Route path="/agent" element={<FeatureGate feature="agent"><Agent /></FeatureGate>} />
+        <Route path="/autopilot" element={<FeatureGate feature="autopilot"><Autopilot /></FeatureGate>} />
+        <Route path="/planner" element={<FeatureGate feature="planner"><ContentPlanner /></FeatureGate>} />
+        <Route path="/generate" element={<FeatureGate feature="generator"><Generator /></FeatureGate>} />
         <Route path="/create" element={<CreatePost />} />
         <Route path="/scheduler" element={<Scheduler />} />
         <Route path="/history" element={<History />} />
@@ -136,27 +151,27 @@ export default function App() {
             ranking, so /ads/campaigns/new resolves to the campaign page and
             never to the tool placeholder. Tool slugs come from the registry
             in lib/ads/tools.js — one entry there is a routed page here. */}
-        <Route path="/ads" element={<AdsStudio />} />
-        <Route path="/ads/campaigns" element={<CampaignList />} />
-        <Route path="/ads/campaigns/new" element={<CampaignBuilder />} />
-        <Route path="/ads/campaigns/:id" element={<CampaignDetail />} />
-        <Route path="/ads/:slug" element={<AdToolRoute />} />
+        <Route path="/ads" element={<FeatureGate feature="ads"><AdsStudio /></FeatureGate>} />
+        <Route path="/ads/campaigns" element={<FeatureGate feature="ads"><CampaignList /></FeatureGate>} />
+        <Route path="/ads/campaigns/new" element={<FeatureGate feature="ads"><CampaignBuilder /></FeatureGate>} />
+        <Route path="/ads/campaigns/:id" element={<FeatureGate feature="ads"><CampaignDetail /></FeatureGate>} />
+        <Route path="/ads/:slug" element={<FeatureGate feature="ads"><AdToolRoute /></FeatureGate>} />
 
         {/* ---- Video Studio -------------------------------------------
             Static segments outrank the dynamic one in React Router's route
             ranking, so /video/create resolves to the create page and never to
             the tool placeholder. Tool slugs come from the registry in
             lib/video/tools.js; one entry there is a routed page here. */}
-        <Route path="/video" element={<VideoStudio />} />
-        <Route path="/video/projects" element={<VideoProjects />} />
-        <Route path="/video/projects/:id" element={<VideoProjectDetail />} />
+        <Route path="/video" element={<FeatureGate feature="video_ai"><VideoStudio /></FeatureGate>} />
+        <Route path="/video/projects" element={<FeatureGate feature="video_ai"><VideoProjects /></FeatureGate>} />
+        <Route path="/video/projects/:id" element={<FeatureGate feature="video_ai"><VideoProjectDetail /></FeatureGate>} />
         {/* The editor edits one project, so it hangs off the project's own
             path. /video/editor is the picker that leads here. */}
-        <Route path="/video/projects/:id/edit" element={<VideoEditor />} />
-        <Route path="/video/projects/:id/export" element={<ExportProject />} />
-        <Route path="/video/create" element={<CreateVideo />} />
-        <Route path="/video/ai" element={<AIVideo />} />
-        <Route path="/video/:slug" element={<VideoToolRoute />} />
+        <Route path="/video/projects/:id/edit" element={<FeatureGate feature="video_ai"><VideoEditor /></FeatureGate>} />
+        <Route path="/video/projects/:id/export" element={<FeatureGate feature="video_ai"><ExportProject /></FeatureGate>} />
+        <Route path="/video/create" element={<FeatureGate feature="video_ai"><CreateVideo /></FeatureGate>} />
+        <Route path="/video/ai" element={<FeatureGate feature="video_ai"><AIVideo /></FeatureGate>} />
+        <Route path="/video/:slug" element={<FeatureGate feature="video_ai"><VideoToolRoute /></FeatureGate>} />
 
         <Route path="/accounts" element={<Accounts />} />
         <Route path="/settings" element={<Settings />} />

@@ -155,11 +155,11 @@ export const PLANNER_TIMEZONES = [
 export const CONTENT_TYPE_STYLES = {
   Educational: 'bg-sky-500/15 text-sky-600',
   Promotional: 'bg-rose-500/15 text-rose-600',
-  Tips: 'bg-emerald-500/15 text-emerald-600',
+  Tips: 'bg-sky-500/15 text-sky-600',
   Engagement: 'bg-amber-500/15 text-amber-600',
   'Industry News': 'bg-indigo-500/15 text-indigo-600',
   'Case Study': 'bg-violet-500/15 text-violet-600',
-  'Behind the Scenes': 'bg-teal-500/15 text-teal-600',
+  'Behind the Scenes': 'bg-cyan-500/15 text-cyan-600',
   Testimonial: 'bg-pink-500/15 text-pink-600',
   'Product Update': 'bg-cyan-500/15 text-cyan-600',
   Story: 'bg-orange-500/15 text-orange-600',
@@ -170,7 +170,8 @@ export const STATUS_STYLES = {
   draft: 'bg-slate-500/15 text-slate-500',
   scheduled: 'bg-amber-500/15 text-amber-600',
   publishing: 'bg-sky-500/15 text-sky-600',
-  published: 'bg-emerald-500/15 text-emerald-600',
+  published: 'bg-sky-500/15 text-sky-600',
+  simulated: 'bg-violet-500/15 text-violet-700',
   failed: 'bg-rose-500/15 text-rose-600',
 }
 
@@ -185,8 +186,8 @@ export const ACCOUNT_STATUS = {
   },
   connected: {
     label: 'Connected',
-    badge: 'bg-emerald-500/15 text-emerald-600',
-    dot: 'bg-emerald-400',
+    badge: 'bg-sky-500/15 text-sky-600',
+    dot: 'bg-sky-400',
   },
   token_expired: {
     label: 'Token Expired',

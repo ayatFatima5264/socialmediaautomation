@@ -157,7 +157,7 @@ export default function VoiceStudio() {
           title="Voice Studio"
           subtitle="Convert your text into natural-sounding voice."
           back="/video"
-          backLabel="Back to Video Studio"
+          backLabel="Back to Video Agent"
         />
         <div className="card flex flex-col items-center gap-3 px-6 py-12 text-center">
           <span className="grid h-12 w-12 place-items-center rounded-full bg-inset text-muted">
@@ -178,7 +178,7 @@ export default function VoiceStudio() {
         title="Voice Studio"
         subtitle="Convert your text into natural-sounding voice."
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
         actions={
           <span className="badge border border-line bg-inset text-muted">
             Works without a project

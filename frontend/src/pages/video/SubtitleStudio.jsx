@@ -116,7 +116,7 @@ function InputCard({ letter, title, description, ready, children }) {
       <div className="flex items-start gap-3">
         <span
           className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${
-            ready ? 'bg-emerald-100 text-emerald-700' : 'bg-inset text-muted'
+            ready ? 'bg-sky-100 text-sky-700' : 'bg-inset text-muted'
           }`}
         >
           {ready ? <VideoIcon name="check" className="h-4 w-4" /> : letter}
@@ -135,7 +135,7 @@ function InputCard({ letter, title, description, ready, children }) {
 function ChosenFile({ name, detail, onChange, onClear, changeLabel = 'Change' }) {
   return (
     <div className="panel flex items-center gap-3 px-3 py-2">
-      <VideoIcon name="check" className="h-4 w-4 shrink-0 text-emerald-600" />
+      <VideoIcon name="check" className="h-4 w-4 shrink-0 text-sky-600" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-body">{name}</span>
         {detail && <span className="block text-xs text-muted">{detail}</span>}
@@ -265,7 +265,7 @@ function ProgressStages({ progress }) {
           <li key={stage} className="flex items-center gap-2 text-sm">
             <span className="grid h-4 w-4 shrink-0 place-items-center">
               {finished ? (
-                <VideoIcon name="check" className="h-4 w-4 text-emerald-600" />
+                <VideoIcon name="check" className="h-4 w-4 text-sky-600" />
               ) : active ? (
                 <Spinner />
               ) : (
@@ -295,7 +295,7 @@ function AlignmentNotice({ report }) {
   const tone = report.warning
     ? 'border-amber-300 bg-amber-50 text-amber-800'
     : report.applied
-      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+      ? 'border-sky-200 bg-sky-50 text-sky-800'
       : 'border-line bg-inset text-muted'
 
   return (
@@ -463,7 +463,7 @@ export default function SubtitleStudio() {
         title="Subtitle Studio"
         subtitle="Generate, edit and export subtitles from a recording, a document, a script — or a recording and its script together."
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
         actions={
           <span className="badge border border-line bg-inset text-muted">
             Works without a project
@@ -712,14 +712,14 @@ export default function SubtitleStudio() {
 
           <ul className="mt-3 flex flex-col gap-1.5 text-sm">
             <li className="flex items-center gap-2">
-              <VideoIcon name="check" className="h-4 w-4 shrink-0 text-emerald-600" />
+              <VideoIcon name="check" className="h-4 w-4 shrink-0 text-sky-600" />
               <span className="min-w-0 truncate text-body">
                 {file ? `${isVideo ? 'Video' : 'Audio'} — ${file.name}` : 'No recording chosen'}
               </span>
             </li>
             {hasReference && (
               <li className="flex items-center gap-2">
-                <VideoIcon name="check" className="h-4 w-4 shrink-0 text-emerald-600" />
+                <VideoIcon name="check" className="h-4 w-4 shrink-0 text-sky-600" />
                 <span className="min-w-0 truncate text-body">
                   Matching script — {referenceFile ? referenceFile.name : 'pasted text'}
                 </span>
@@ -831,7 +831,7 @@ export default function SubtitleStudio() {
                   </span>
                 )}
                 {source?.alignment?.applied && (
-                  <span className="badge border border-emerald-200 bg-emerald-50 text-emerald-700">
+                  <span className="badge border border-sky-200 bg-sky-50 text-sky-700">
                     Script applied
                   </span>
                 )}

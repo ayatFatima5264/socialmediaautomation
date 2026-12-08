@@ -3,23 +3,23 @@
 //
 // One component so the presentation can never drift shot to shot: same chrome,
 // same border, same radius, same shadow, same caption treatment. The label in
-// the chrome bar is the real route the screenshot was taken on, which is also
-// what stops these reading as decorative mockups.
+// the chrome bar names the screen shown inside, which keeps the frames feeling
+// like product surfaces rather than decorative mockups.
 //
-// Screenshots are captured from the running application at 2× and shipped as
-// WebP. `width`/`height` are the file's intrinsic pixels — always pass them, or
-// the image reserves no space and the page reflows as it loads.
+// Shots are branded product visuals rendered from the app's design system and
+// shipped as WebP. `width`/`height` are the file's intrinsic pixels - always
+// pass them, or the image reserves no space and the page reflows as it loads.
 //
-// `mobileSrc` is a separately-captured portrait screenshot, not a scaled-down
-// desktop one: a 1500px-wide screen shrunk into a 360px column is unreadable.
+// `mobileSrc` is a separately-rendered portrait shot, not a scaled-down desktop
+// one: a 1500px-wide screen shrunk into a 360px column is unreadable.
 //
-// MOBILE FALLBACK — for the shots that have no `mobileSrc`. They used to be
+// MOBILE FALLBACK - for the shots that have no `mobileSrc`. They used to be
 // rendered at the column's full width and nothing more, which on a 390px phone
 // meant a 1600px screenshot at 356px: 4.5 source pixels per CSS pixel, so every
 // label inside the product turned to grey mush and the shot read as a broken
 // crop rather than a screen. Below `md` those images instead keep a floor of
-// 680px and the frame pans sideways, which is 2.4 source pixels per CSS pixel —
-// the same density as the hand-captured portrait shots, i.e. actually legible.
+// 680px and the frame pans sideways, which is 2.4 source pixels per CSS pixel -
+// the same density as the dedicated portrait shots, i.e. actually legible.
 // ---------------------------------------------------------------------------
 
 export default function ProductFrame({
@@ -48,7 +48,7 @@ export default function ProductFrame({
       loading={priority ? 'eager' : 'lazy'}
       // The hero shot is the LCP element, so it must not wait in the lazy queue
       // or be decoded off the critical path.
-      fetchPriority={priority ? 'high' : undefined}
+      fetchpriority={priority ? 'high' : undefined}
       decoding={priority ? 'sync' : 'async'}
       className={`block h-auto w-full ${pans ? 'min-w-[680px] md:min-w-0' : ''}`}
     />
@@ -59,7 +59,7 @@ export default function ProductFrame({
     // grid or flex item defaults to `min-width: auto` — without this the frame
     // would stretch its own column to 680px instead of scrolling inside it.
     <figure className={`m-0 min-w-0 ${className}`}>
-      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(22,40,31,0.06),0_18px_40px_-24px_rgba(22,40,31,0.35)]">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(11,16,36,0.06),0_18px_40px_-24px_rgba(11,16,36,0.35)]">
         {/* Browser chrome. Decorative, so it is hidden from assistive tech —
             the alt text on the image below carries the meaning. */}
         <div

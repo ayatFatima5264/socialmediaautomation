@@ -41,6 +41,7 @@ import {
   isLinkedInOnly,
 } from '../lib/contentTypes'
 import PlatformIcon from '../components/PlatformIcon.jsx'
+import AgentPanel from '../components/agent/AgentPanel.jsx'
 import ScheduleModal from '../components/ScheduleModal.jsx'
 import PinterestBoardSelect from '../components/PinterestBoardSelect.jsx'
 import { SourceDropdown, Accordion } from '../components/FormControls.jsx'
@@ -204,6 +205,7 @@ export default function Generator() {
   const [confirmModal, setConfirmModal] = useState(null) // {title, message, ...}
   const [bulkBusy, setBulkBusy] = useState(false)
   const busyRef = useRef(false) // guards against double-submit
+  const pendingAgentImages = useRef(null)
 
   // Unsaved generated content = a generated article, or a card not yet
   // published/scheduled.
@@ -275,6 +277,19 @@ export default function Generator() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected])
+
+  useEffect(() => {
+    const pending = pendingAgentImages.current
+    if (!pending?.length || !drafts.length) return
+    pendingAgentImages.current = null
+    const imageJobs = pending.flatMap(({ platform, content }) => {
+      const index = drafts.findIndex((card) => card.platform === platform && card.content === content)
+      return index >= 0 ? [[index, drafts[index]]] : []
+    })
+    imageJobs.forEach(([index, card]) => generateCardImages(index, card))
+    // The queue is set only when an agent generation result is committed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drafts])
 
   function updateImg(patch) {
     setImg((s) => ({ ...s, ...patch }))
@@ -1111,13 +1126,60 @@ export default function Generator() {
 
   const platformsForOverride = selected.length ? selected : []
 
+  function applyAgentResult(response) {
+    const action = response?.action
+    if (!action || action.status !== 'completed' || !['generate_social_posts', 'revise_social_posts'].includes(action.tool_name)) return
+    const result = action.result || {}
+    const input = action.input || {}
+    const generated = Array.isArray(result.results) ? result.results : []
+    if (!generated.length) return
+
+    const source = result.topic || input.topic || activeSource || ''
+    const includeImages = Boolean(result.include_images || input.include_images)
+    const cards = generated.map((item) => ({
+      platform: item.platform,
+      content: item.text || '',
+      hashtags: formatHashtags(item.hashtags),
+      imagePrompt: source,
+      settings: withContentType({
+        ...resolveSettings(img, overrides[item.platform]),
+        aiImage: includeImages || Boolean(img.aiImage),
+      }),
+      images: [],
+      imgLoading: false,
+      imgError: null,
+      capLoading: false,
+    }))
+
+    setSourceType('prompt')
+    setTopic(source)
+    setActiveSource(source)
+    setTone(input.tone || tone)
+    setAudience(input.audience || audience)
+    setSelected([...new Set(generated.map((item) => item.platform))])
+    setContentType(includeImages ? 'image' : 'post')
+    setArticle(null)
+    setMeta({ provider: result.provider, model: result.model })
+
+    if (result.revised) {
+      const revisedByPlatform = new Map(cards.map((card) => [card.platform, card]))
+      setDrafts((current) => current.map((card) => {
+        const revised = revisedByPlatform.get(card.platform)
+        return revised ? { ...card, content: revised.content, hashtags: revised.hashtags } : card
+      }))
+    } else {
+      pendingAgentImages.current = cards.filter((card) => card.settings.aiImage).map((card) => ({ platform: card.platform, content: card.content }))
+      setDrafts((current) => [...current, ...cards])
+    }
+  }
+
   return (
     <BrandLayersProvider brandKit={brandKit} settings={brandSettings} templateId={templateId}>
     {/* The negative top margin trims the shared <main> padding for this page;
         the matching height calc hands those pixels back to the panes so they
         still end exactly at the bottom of the viewport. */}
     <div className="split-shell -mt-1 gap-3 md:-mt-3 lg:h-[calc(100%+0.75rem)] lg:gap-4">
-      <h1 className="shrink-0 text-lg font-bold">AI Generator</h1>
+      <h1 className="shrink-0 text-lg font-bold">Generator Agent</h1>
 
       <div className="split-grid gap-4 lg:grid-cols-[340px_1fr]">
         {/* ---- Input panel ----
@@ -1127,6 +1189,17 @@ export default function Generator() {
         {/* overflow-hidden is scoped to lg: only there does the body scroll and
             risk grazing the card's rounded corners. Below lg the panel is its
             natural height, so clipping there could only cut off a dropdown. */}
+        <div className="flex min-h-0 flex-col gap-3">
+        <AgentPanel
+          module="generator"
+          title="Generator Agent"
+          onActionComplete={applyAgentResult}
+        />
+        <details className="overflow-hidden rounded-xl border border-line bg-surface">
+          <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-body">
+            Manual controls
+            <span className="ml-2 text-xs font-normal text-muted">Optional</span>
+          </summary>
         <form
           onSubmit={generate}
           className="card flex flex-col lg:h-full lg:min-h-0 lg:overflow-hidden"
@@ -1166,7 +1239,7 @@ export default function Generator() {
           {/* Step 1 — Source input (only the relevant field shows) */}
           {sourceType === 'prompt' && (
             <div>
-              <label className="label" htmlFor="topic">Describe your idea</label>
+              <label className="label" htmlFor="topic">What do you want to post?</label>
               <textarea
                 id="topic"
                 className="input min-h-24 resize-y"
@@ -1630,6 +1703,8 @@ export default function Generator() {
             </button>
           </div>
         </form>
+        </details>
+        </div>
 
         {/* ---- Output panel ---- */}
         <div className="split-pane space-y-3 lg:h-full lg:pr-1">
@@ -2188,7 +2263,7 @@ function StatusChip({ status, error }) {
   if (!status) return null
   const map = {
     publishing: { text: '⏳ Publishing…', cls: 'bg-sky-500/15 text-sky-500' },
-    published: { text: '✓ Published', cls: 'bg-emerald-500/15 text-emerald-600' },
+    published: { text: '✓ Published', cls: 'bg-sky-500/15 text-sky-600' },
     saved: { text: '✓ Saved', cls: 'bg-inset text-muted' },
     scheduled: { text: '🗓 Scheduled', cls: 'bg-amber-500/15 text-amber-600' },
     failed: { text: '❌ Failed', cls: 'bg-rose-500/15 text-rose-600' },
@@ -2260,7 +2335,7 @@ function ConfirmModal({ modal, onCancel }) {
           <ul className="mt-3 space-y-1 rounded-xl border border-line p-3 text-sm">
             {modal.list.map((item) => (
               <li key={item} className="flex items-center gap-2">
-                <span className="text-emerald-500">✔</span>
+                <span className="text-sky-500">✔</span>
                 {item}
               </li>
             ))}

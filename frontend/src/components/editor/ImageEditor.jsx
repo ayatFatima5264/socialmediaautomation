@@ -4,6 +4,7 @@ import LayerProperties from './LayerProperties.jsx'
 import MediaLibraryDrawer from '../media/MediaLibraryDrawer.jsx'
 import { ASSET_DRAG_TYPE } from '../media/MediaBrowser.jsx'
 import AiEditPanel from './AiEditPanel.jsx'
+import AgentPanel from '../agent/AgentPanel.jsx'
 import { MiniButton } from './controls.jsx'
 import useEditor from '../../hooks/useEditor'
 import {
@@ -91,7 +92,7 @@ export default function ImageEditor({
   open, imageUrl, size, layers = [], brandKit, style, onSave, onClose, onRegenerate,
   // Which panel the editor opens on. "AI Edit" is the same editor as "Edit" —
   // it just starts where the user was heading, rather than making them find it.
-  initialSection = 'text',
+  initialSection = 'ai',
   // Offered only from the empty state, when there is no artwork to edit yet.
   onGenerate,
 }) {
@@ -381,6 +382,33 @@ export default function ImageEditor({
     }
   }
 
+  async function applyAgentImageResult(response) {
+    const action = response?.action
+    if (!action || action.status !== 'completed' || action.tool_name !== 'edit_image_layers') return
+    const result = action.result || {}
+    setAiBusy(true)
+    setError('')
+    try {
+      const out = applyOperations(ed.document, result.operations || [], { brandKit })
+      if (out.document !== ed.document) ed.replaceDocument(out.document)
+      if (out.regeneration && onRegenerate) {
+        const url = await onRegenerate(out.regeneration)
+        if (url) ed.updateLayer('base-image', { src: url })
+      }
+      setAiResult({
+        explanation: result.explanation || '',
+        applied: out.applied,
+        skipped: out.skipped,
+        needs_regeneration: Boolean(result.needs_regeneration),
+      })
+      if (out.skipped?.length) setError(`Some changes could not be applied: ${out.skipped.join(', ')}`)
+    } catch (err) {
+      setError(err?.message || 'Could not apply the image change.')
+    } finally {
+      setAiBusy(false)
+    }
+  }
+
   async function regenerateArtwork() {
     if (!onRegenerate) return
     setAiBusy(true)
@@ -521,17 +549,28 @@ export default function ImageEditor({
       </Section>
 
       <Section id="ai" title="AI edit" icon="✦" open={section === 'ai'} onToggle={toggleSection}>
-        <AiEditPanel
-          busy={aiBusy}
-          lastResult={aiResult}
-          onApply={applyAiEdit}
-          onRegenerate={regenerateArtwork}
-          onRevert={() => { ed.replaceDocument(initial); setAiResult(null) }}
-          originalDocument={initial}
-          currentDocument={ed.document}
-          dirty={ed.document !== initial}
-          bare
-        />
+        <div className="space-y-3 p-2">
+          <AgentPanel
+            module="image"
+            title="Image Studio Agent"
+            context={{ image: { layers: summarizeLayers(ed.document), style: style || null } }}
+            onActionComplete={applyAgentImageResult}
+          />
+          <details className="rounded-lg border border-line bg-surface">
+            <summary className="cursor-pointer px-3 py-2 text-xs font-semibold text-muted">Single edit prompt</summary>
+            <AiEditPanel
+              busy={aiBusy}
+              lastResult={aiResult}
+              onApply={applyAiEdit}
+              onRegenerate={regenerateArtwork}
+              onRevert={() => { ed.replaceDocument(initial); setAiResult(null) }}
+              originalDocument={initial}
+              currentDocument={ed.document}
+              dirty={ed.document !== initial}
+              bare
+            />
+          </details>
+        </div>
       </Section>
     </>
   )

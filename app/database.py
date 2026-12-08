@@ -111,9 +111,9 @@ def _start_video_studio() -> None:
     any render left running by a process that died (a deploy, an out-of-memory
     kill) so a project cannot sit at 40% forever.
 
-    Wrapped in a try/except for the same reason `run_migrations` is: if the
-    Video Studio tables are missing because a migration did not apply, the rest
-    of the API — publishing, scheduling, the planner — must still come up.
+    Wrapped in a try/except so a template sync or stale-render repair failure
+    does not prevent the rest of the API from serving. Migrations themselves are
+    fatal, so reaching here means the schema exists.
     """
     from app.services.video import renders, templates
 
@@ -136,11 +136,11 @@ def run_migrations() -> None:
     other moment a migration could run. Alembic is safe to call on every boot:
     it reads `alembic_version`, and a database already at head does nothing.
 
-    A failure here is logged and swallowed rather than raised. A migration that
-    cannot apply is a serious problem, but taking the whole API down with it
-    would also take down publishing, scheduling and every existing feature —
-    for a change that only affects Video Studio. The Video Studio routes
-    surface the missing tables as a clear error instead.
+    A failure here is fatal. Shipping a release where the code expects a schema
+    the database does not have is worse than refusing to start: it can corrupt
+    writes, run workers against missing columns, and make a partial rollback
+    unsafe. The process exits so the deploy fails closed and can be rolled back
+    before serving traffic.
     """
     from alembic import command
     from alembic.config import Config
@@ -163,10 +163,8 @@ def run_migrations() -> None:
         command.upgrade(cfg, "head")
         logger.info("Database migrations are up to date")
     except Exception:
-        logger.exception(
-            "Alembic migrations failed. Video Studio tables may be missing; "
-            "the rest of the API is unaffected."
-        )
+        logger.exception("Alembic migrations failed; refusing to start")
+        raise
 
 
 # Columns added to a table after its first release. `create_all` only creates

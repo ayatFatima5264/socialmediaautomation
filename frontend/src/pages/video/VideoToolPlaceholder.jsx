@@ -28,7 +28,7 @@ export default function VideoToolPlaceholder() {
         title={tool.name}
         subtitle={tool.description}
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
       />
 
       <div className="card p-6">

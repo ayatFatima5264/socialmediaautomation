@@ -9,6 +9,7 @@ import Spinner from '../../components/Spinner.jsx'
 import ScenePicker from '../../components/video/ScenePicker.jsx'
 import ScriptEditor from '../../components/video/ScriptEditor.jsx'
 import ScriptBriefForm from '../../components/video/ScriptBriefForm.jsx'
+import AgentPanel from '../../components/agent/AgentPanel.jsx'
 import { formatDuration } from '../../lib/video/format.js'
 
 // ---------------------------------------------------------------------------
@@ -251,6 +252,54 @@ export default function AIVideo() {
     navigate(result.editor_path)
   }
 
+  const agentContext = {
+    video: {
+      project_id: ai.project?.id || null,
+      project_name: ai.project?.name || null,
+      revision: ai.project?.revision ?? null,
+      script: draftScript || ai.script || null,
+      scenes: ai.scenes.map((scene) => ({
+        id: scene.id,
+        position: scene.position,
+        title: scene.title,
+        text: (scene.text || '').slice(0, 240),
+        visual_prompt: (scene.visual_prompt || '').slice(0, 240),
+        duration_seconds: scene.duration_seconds,
+        source: scene.source,
+        has_visual: Boolean(scene.asset_id),
+        has_voice: Boolean(scene.voice_asset_id),
+      })),
+      platforms: options?.platforms || [],
+      max_video_seconds: options?.max_video_seconds || 120,
+    },
+  }
+
+  async function applyAgentVideoAction(response) {
+    const action = response?.action
+    if (!action || action.status !== 'completed') return
+    const result = action.result || {}
+    if (action.tool_name === 'create_ai_video_project' && result.project_id) {
+      const loaded = await ai.adoptProject(result.project_id)
+      if (loaded) {
+        setDraftScript(loaded.script)
+        setStep('script')
+      }
+      return
+    }
+    if (action.tool_name === 'rewrite_video_script' && result.script) {
+      setDraftScript(result.script)
+      setStep('script')
+      return
+    }
+    if (action.tool_name === 'build_video_timeline' && result.editor_path) {
+      navigate(result.editor_path)
+      return
+    }
+    if (['update_video_scene', 'generate_video_scene_visual', 'generate_video_scene_voice'].includes(action.tool_name)) {
+      await ai.refreshStoryboard()
+    }
+  }
+
   const stageLabel = STAGES.find((entry) => entry.key === ai.stage)?.label
 
   return (
@@ -271,6 +320,15 @@ export default function AIVideo() {
           )
         }
       />
+
+      <div className="mb-5">
+        <AgentPanel
+          module="video"
+          title="Video Agent"
+          context={agentContext}
+          onActionComplete={applyAgentVideoAction}
+        />
+      </div>
 
       {/* ---- Steps ---- */}
       <ol className="mb-5 flex flex-wrap items-center gap-2 text-sm">
@@ -301,15 +359,18 @@ export default function AIVideo() {
       )}
 
       {step === 'brief' && (
-        <ScriptBriefForm
-          options={options}
-          onSubmit={begin}
-          busy={ai.busy}
-          submitLabel="Write the script"
-          // This flow ends in a rendered video, so it only offers lengths that
-          // can be rendered. Script Studio has no such ceiling.
-          maxDuration={options?.max_video_seconds || 120}
-        />
+        <details className="rounded-xl border border-line bg-surface px-4">
+          <summary className="cursor-pointer py-3 text-sm font-semibold text-body">Optional: fill in the detailed brief yourself</summary>
+          <div className="pb-4">
+            <ScriptBriefForm
+              options={options}
+              onSubmit={begin}
+              busy={ai.busy}
+              submitLabel="Write the script"
+              maxDuration={options?.max_video_seconds || 120}
+            />
+          </div>
+        </details>
       )}
 
       {step === 'script' && draftScript && (

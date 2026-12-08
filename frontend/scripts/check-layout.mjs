@@ -39,7 +39,7 @@ const ASPECTS = { '1:1': 1, '4:5': 0.8, '9:16': 0.5625, '16:9': 1.7778, '2:3': 0
 const BRAND = {
   business_name: 'Croyten Digital Solutions',
   logo_url: 'data:image/png;base64,iVBORw0KGgo=',
-  brand_colors: ['#1f8a5b', '#0b3d2e'],
+  brand_colors: ['#6C3BFF', '#0B1024'],
   website: 'www.croyten.com',
   phone: '+92 300 1234567',
   email: 'hello@croyten.com',

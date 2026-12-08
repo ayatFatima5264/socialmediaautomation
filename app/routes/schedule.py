@@ -1,7 +1,7 @@
 """Post persistence, scheduling and publishing endpoints (all user-scoped)."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -117,6 +117,7 @@ def update_post(
 @router.post("/{post_id}/publish", response_model=PostRead)
 async def publish_now(
     post_id: int,
+    confirm_uncertain: bool = Query(default=False),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Post:
@@ -124,7 +125,7 @@ async def publish_now(
     post = _get_owned(db, post_id, user)
     if post.status == PostStatus.published.value:
         raise HTTPException(status_code=409, detail="Post already published")
-    return await publish_post(db, post)
+    return await publish_post(db, post, confirm_uncertain=confirm_uncertain)
 
 
 @router.post("/{post_id}/cancel", response_model=PostRead)

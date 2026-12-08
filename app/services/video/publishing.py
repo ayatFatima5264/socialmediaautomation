@@ -1,4 +1,4 @@
-"""Handing a finished video over to AutoSocial's publishing pipeline.
+"""Handing a finished video over to Xelobot's publishing pipeline.
 
 Video Studio does not grow a second publisher. A finished render becomes a
 **draft `Post`** — the same row the composer, the scheduler and every platform
@@ -72,7 +72,7 @@ PLATFORM_FOR: dict[str, Platform | None] = {
 VIDEO_UPLOAD_SUPPORTED: frozenset[Platform] = frozenset()
 
 EXPORT_ONLY_NOTE = (
-    "Download the MP4 and upload it in the app — AutoSocial has no publishing "
+    "Download the MP4 and upload it in the app — Xelobot has no publishing "
     "connection for this platform."
 )
 NO_VIDEO_ADAPTER_NOTE = (

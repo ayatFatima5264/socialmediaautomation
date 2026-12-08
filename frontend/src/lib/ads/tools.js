@@ -75,7 +75,7 @@ export const AD_TOOLS = [
     phase: 2,
     preview: { before: 'photo', after: 'ad' },
     longDescription:
-      'Upload a product shot and AI Ads Studio will build a complete ad set around it — background, offer framing, headline, and a call to action sized for each platform placement.',
+      'Upload a product shot and Ads Agent will build a complete ad set around it — background, offer framing, headline, and a call to action sized for each platform placement.',
     capabilities: [
       'Background replacement and product clean-up',
       'Offer, headline and CTA generated from your Brand Kit',
@@ -480,11 +480,11 @@ export function isAdsPath(path) {
  */
 export function adsRouteTitle(path) {
   if (!isAdsPath(path)) return null
-  if (path === ADS_BASE_PATH) return 'AI Ads Studio'
+  if (path === ADS_BASE_PATH) return 'Ads Agent'
   if (path === CAMPAIGN_NEW_PATH) return 'New Campaign'
   if (path === CAMPAIGN_LIST_PATH) return 'Campaigns'
   if (path.startsWith(`${ADS_BASE_PATH}/campaigns/`)) return 'Campaign'
 
   const tool = getAdTool(path.slice(ADS_BASE_PATH.length + 1))
-  return tool ? tool.name : 'AI Ads Studio'
+  return tool ? tool.name : 'Ads Agent'
 }

@@ -65,7 +65,7 @@ async def extract_url(url: str) -> dict:
         async with httpx.AsyncClient(
             timeout=settings.ai_request_timeout,
             follow_redirects=True,
-            headers={"User-Agent": "Mozilla/5.0 (compatible; AutoSocialAI/1.0)"},
+            headers={"User-Agent": "Mozilla/5.0 (compatible; XelobotAI/1.0)"},
         ) as client:
             if _is_youtube(url):
                 oe = await client.get(

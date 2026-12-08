@@ -22,6 +22,7 @@ from app.core.deps import get_current_user
 from app.core.timeutils import to_naive_utc, utcnow
 from app.database import get_db
 from app.models.content_plan import ContentPlan, PlannerSettings
+from app.models.autopilot import AutopilotAutomation, AutopilotRun
 from app.models.post import Post
 from app.models.user import User
 from app.schemas.content_plan import (
@@ -44,6 +45,7 @@ from app.services import business_profile_service
 from app.services.image_service import ImageError, build_image_candidates, generate_with_fallback
 from app.services.planner import scheduling, signals, strategy
 from app.services.planner.runner import image_prompt_for, regenerate_post, run_generation
+from app.services.autopilot import add_activity
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/planner", tags=["planner"])
@@ -496,6 +498,17 @@ def approve_posts(
             Post.plan_id == plan.id, Post.approval_status == "pending"
         )
     ).first()
+    autopilot_run = db.scalars(select(AutopilotRun).where(AutopilotRun.plan_id == plan.id)).first()
+    automation = db.get(AutopilotAutomation, autopilot_run.automation_id) if autopilot_run else None
+    if autopilot_run and automation and pending:
+        approved_ids = [post.id for post in pending]
+        add_activity(db, automation, "posts_approved", f"Approved {len(pending)} generated post(s) from the Content Planner.", run=autopilot_run, details={"post_ids": approved_ids, "source": "planner"})
+        add_activity(db, automation, "posts_scheduled", f"Scheduled {len(pending)} approved post(s) from the Content Planner.", run=autopilot_run, details={"post_ids": approved_ids, "source": "planner"})
+        if remaining is None:
+            autopilot_run.status = "scheduled"
+            autopilot_run.completed_at = utcnow()
+        else:
+            autopilot_run.status = "awaiting_approval"
     if remaining is None and plan.status == "ready":
         plan.status = "scheduled"
     db.commit()

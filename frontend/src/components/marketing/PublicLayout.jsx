@@ -11,9 +11,9 @@ function Brand() {
     // shrink-0: the header is a flex row, and without it the brand is the item
     // that gives way when the nav runs out of room — the wordmark was being
     // clipped mid-word at tablet widths.
-    <Link to="/" className="flex shrink-0 items-center gap-2">
-      <Logo size={36} />
-      <span className="text-lg font-bold">{SITE.name}</span>
+    <Link to="/" className="flex shrink-0 items-center gap-2" aria-label={`${SITE.name} home`}>
+      {/* The supplied logo is a full lockup, so the wordmark is already in it. */}
+      <Logo size={30} />
     </Link>
   )
 }
@@ -116,7 +116,7 @@ export default function PublicLayout() {
       </a>
 
       {/* Top navigation */}
-      <header className="sticky top-0 z-30 border-b border-line bg-sidebar backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3 md:px-6">
           <Brand />
 

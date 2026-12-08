@@ -216,8 +216,10 @@ async def _request(
         "Accept": "application/json",
     }
     last_error: XAPIError | None = None
+    retry_safe = method.upper() in {"GET", "HEAD", "OPTIONS"}
+    max_attempts = _MAX_ATTEMPTS if retry_safe else 1
 
-    for attempt in range(1, _MAX_ATTEMPTS + 1):
+    for attempt in range(1, max_attempts + 1):
         try:
             async with httpx.AsyncClient(timeout=settings.ai_request_timeout) as client:
                 resp = await client.request(
@@ -230,7 +232,7 @@ async def _request(
                 "X API %s %s network error (attempt %d/%d): %s",
                 method, path, attempt, _MAX_ATTEMPTS, exc,
             )
-            if attempt < _MAX_ATTEMPTS:
+            if attempt < max_attempts:
                 await _sleep_backoff(attempt)
                 continue
             raise last_error
@@ -241,7 +243,7 @@ async def _request(
         error = _classify_error(resp)
         # Retry only transient server errors; auth/rate-limit/other client
         # errors are terminal for this request and bubble up to the caller.
-        if resp.status_code >= 500 and attempt < _MAX_ATTEMPTS:
+        if retry_safe and resp.status_code >= 500 and attempt < max_attempts:
             logger.warning(
                 "X API %s %s -> %d (attempt %d/%d), retrying: %s",
                 method, path, resp.status_code, attempt, _MAX_ATTEMPTS, error.message,

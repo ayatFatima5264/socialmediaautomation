@@ -859,7 +859,7 @@ async def test_publish_reports_a_failed_refresh_as_reconnect(
 async def test_pin_api_errors_become_safe_user_messages(
     session_factory, fake_pinterest, status, payload, expected
 ):
-    fake_pinterest(
+    fake = fake_pinterest(
         {("GET", "boards/111"): (200, {"id": "111"}), ("POST", "pins"): (status, payload)}
     )
     account = _connect_pinterest(session_factory, 1)
@@ -877,6 +877,7 @@ async def test_pin_api_errors_become_safe_user_messages(
     # A failure message must never leak the credential that produced it.
     assert "pina-test-token" not in result.error
     assert "pinr-test-refresh" not in result.error
+    assert len([call for call in fake.calls if call[:2] == ("POST", "pins")]) == 1
 
 
 @pytest.mark.anyio

@@ -180,7 +180,7 @@ export default function useCampaignContext() {
     editingAsset,
     /** Where Back goes: the campaign if there is one, the Studio otherwise. */
     backTo: campaign ? campaignPath(campaign.id) : ADS_BASE_PATH,
-    backLabel: campaign ? campaign.name : 'AI Ads Studio',
+    backLabel: campaign ? campaign.name : 'Ads Agent',
     saveAssets,
   }
 }

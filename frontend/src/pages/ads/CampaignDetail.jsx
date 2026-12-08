@@ -176,10 +176,10 @@ export default function CampaignDetail() {
         <AdsPageHeader
           title="Campaign not found"
           description="It may have been deleted."
-          backLabel="AI Ads Studio"
+          backLabel="Ads Agent"
         />
         <Link to={ADS_BASE_PATH} className="btn btn-primary">
-          Go to AI Ads Studio
+          Go to Ads Agent
         </Link>
       </div>
     )
@@ -200,7 +200,7 @@ export default function CampaignDetail() {
       <AdsPageHeader
         title={campaign.name}
         description={type.description}
-        backLabel="AI Ads Studio"
+        backLabel="Ads Agent"
         actions={<CampaignStatusBadge status={campaign.status} />}
       />
 

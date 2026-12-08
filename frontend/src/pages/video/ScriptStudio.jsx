@@ -127,7 +127,7 @@ export default function ScriptStudio() {
         title="Script Studio"
         subtitle="Write a script on its own. Turn it into a video only if you want to."
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
         actions={
           script && (
             <button

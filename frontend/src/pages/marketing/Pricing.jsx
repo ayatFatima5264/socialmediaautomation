@@ -8,11 +8,9 @@ import { COMPARISON, ENTERPRISE, PLANS } from '../../config/pricing'
 // Plans, limits and features all come from config/pricing.js so this page and
 // the homepage's preview cannot drift apart.
 //
-// Three claims that used to live here have been removed rather than reworded,
-// because the product does not support them: a PCI-compliant payment provider
-// (there is no payment processing), a definition of what "counts as" a metered
-// generation (nothing meters them), and a footnote admitting the prices were
-// placeholders. What replaces them is below, in the FAQ, stated plainly.
+// Pricing stays honest: checkout availability and usage limits depend on how a
+// deployment is configured, so the copy points at Billing & usage rather than
+// promising a flow or a meter that may not exist.
 // ---------------------------------------------------------------------------
 
 const FAQ = [
@@ -22,15 +20,15 @@ const FAQ = [
   },
   {
     q: 'How do I move onto a paid plan?',
-    a: 'Get in touch. Upgrading is not self-serve yet — there is no checkout inside the product — so paid plans are arranged with us directly. Start on Free in the meantime; nothing you create is locked to a plan.',
+    a: 'Open Billing & usage in the app. If checkout is configured for your workspace you can choose a plan there; if it is not, the page says so and you can contact us to arrange the upgrade directly.',
   },
   {
-    q: 'Are the usage limits enforced today?',
-    a: 'No. The generation counts and account limits above describe the plan structure, not a meter running inside the application. We would rather say that here than have you discover it later.',
+    q: 'How is AI usage measured?',
+    a: 'AI operations are metered and shown in Billing & usage, with the operations you have used and any limit configured for your plan. Where a limit or price has not been configured, the page says that plainly instead of inventing a number.',
   },
   {
     q: 'What is not included on any plan?',
-    a: 'Analytics and team collaboration. Neither is built yet, on any plan, which is why they are marked as in development rather than as a Business feature.',
+    a: 'Team collaboration. Shared workspaces, roles and approval routing between teammates are not built yet, which is why they are marked as in development rather than sold as a Business feature.',
   },
   {
     q: 'Do you work with agencies?',
@@ -62,7 +60,10 @@ export default function Pricing() {
           standfirst below it. Nothing was lost: "Every plan begins by creating
           an account" is what the three identical CTAs already say, and the
           no-checkout caveat is answered in full in the FAQ further down. */}
-      <PageHero title="Start free, talk to us when you outgrow it" />
+      <PageHero
+        title="Start free. Give it more to do later."
+        subtitle="Every plan starts by creating an account. Usage and checkout are shown in Billing & usage for your workspace."
+      />
 
       {/* ---- Plan cards -------------------------------------------------- */}
       <Section className="pt-8 md:pt-10">
@@ -71,7 +72,7 @@ export default function Pricing() {
             <div
               key={plan.id}
               className={`card relative flex flex-col p-7 ${
-                plan.highlight ? 'border-accent shadow-[0_18px_40px_-28px_rgba(22,40,31,0.5)]' : ''
+                plan.highlight ? 'border-accent shadow-[0_18px_40px_-28px_rgba(11,16,36,0.5)]' : ''
               }`}
             >
               {plan.highlight && (
@@ -232,8 +233,9 @@ export default function Pricing() {
       </Section>
 
       <CtaPanel
-        title="Start on Free today"
-        subtitle="Create an account, connect a network, and publish your first post."
+        title="Give your social media to Xelobot"
+        subtitle="Tell it what you want. Review the work. Publish when you are ready."
+        primary={{ to: '/register', label: 'Meet your agent' }}
         secondary={{ to: '/contact', label: 'Talk to us' }}
       />
     </>

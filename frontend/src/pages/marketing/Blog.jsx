@@ -149,7 +149,7 @@ export default function Blog() {
       {/* Hero */}
       <section className="pt-10 pb-10 text-center md:pt-16">
         <Container>
-          {/* No "The AutoSocial AI Blog" pill and no standfirst. Both said what
+          {/* No "The Xelobot Blog" pill and no standfirst. Both said what
               the active nav item, the heading and the article grid below already
               say, and together they pushed the articles — the reason anyone
               opens this page — most of a screen further down.

@@ -22,10 +22,10 @@ const SURFACE = 'var(--surface)'
 // the bands letterboxing leaves read as part of the picture rather than as a
 // gap — which is what lets a caller use `meet` in a square or portrait tile
 // without it looking broken.
-export const ART_BACKDROP = '#F3EDE3'
+export const ART_BACKDROP = '#F1F3FB'
 
 // One shared ground so every scene sits in the same room.
-function Backdrop({ id, from = '#F3EDE3', to = '#E4E9DF' }) {
+function Backdrop({ id, from = '#F1F3FB', to = '#E4E7F2' }) {
   return (
     <>
       <defs>
@@ -34,9 +34,9 @@ function Backdrop({ id, from = '#F3EDE3', to = '#E4E9DF' }) {
           <stop offset="100%" stopColor={to} />
         </linearGradient>
         <linearGradient id={`${id}-glass`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#5F7A63" />
-          <stop offset="55%" stopColor="#41613F" />
-          <stop offset="100%" stopColor="#2F4A32" />
+          <stop offset="0%" stopColor="#8E6BFF" />
+          <stop offset="55%" stopColor="#6C3BFF" />
+          <stop offset="100%" stopColor="#0B1024" />
         </linearGradient>
       </defs>
       <rect width="200" height="120" fill={`url(#${id}-bg)`} />
@@ -52,11 +52,11 @@ function Bottle({ id, x, y, scale = 1, shadow = true }) {
       {shadow && <ellipse cx="0" cy="34" rx="17" ry="4" fill="#000" opacity="0.13" />}
       <rect x="-11" y="-14" width="22" height="48" rx="5" fill={`url(#${id}-glass)`} />
       <rect x="-7" y="-9" width="5" height="30" rx="2.5" fill="#fff" opacity="0.22" />
-      <rect x="-5.5" y="-22" width="11" height="9" rx="2" fill="#2B3E2C" />
-      <rect x="-3" y="-28" width="6" height="7" rx="1.5" fill="#3C523B" />
-      <rect x="-8" y="4" width="16" height="13" rx="2" fill="#F6F1E7" opacity="0.92" />
-      <rect x="-5" y="8" width="10" height="1.6" rx="0.8" fill="#6E7B66" />
-      <rect x="-5" y="12" width="7" height="1.4" rx="0.7" fill="#9AA394" />
+      <rect x="-5.5" y="-22" width="11" height="9" rx="2" fill="#0B1024" />
+      <rect x="-3" y="-28" width="6" height="7" rx="1.5" fill="#1A2350" />
+      <rect x="-8" y="4" width="16" height="13" rx="2" fill="#FFFFFF" opacity="0.92" />
+      <rect x="-5" y="8" width="10" height="1.6" rx="0.8" fill="#5B6478" />
+      <rect x="-5" y="12" width="7" height="1.4" rx="0.7" fill="#9AA1B2" />
     </g>
   )
 }
@@ -65,8 +65,8 @@ function Bottle({ id, x, y, scale = 1, shadow = true }) {
 function Podium({ cx, cy, rx = 30 }) {
   return (
     <>
-      <ellipse cx={cx} cy={cy} rx={rx} ry={rx * 0.26} fill="#D9D2C4" />
-      <ellipse cx={cx} cy={cy - 3} rx={rx} ry={rx * 0.26} fill="#EFE9DC" />
+      <ellipse cx={cx} cy={cy} rx={rx} ry={rx * 0.26} fill="#DDE3F5" />
+      <ellipse cx={cx} cy={cy - 3} rx={rx} ry={rx * 0.26} fill="#EEF1FB" />
     </>
   )
 }
@@ -74,8 +74,8 @@ function Podium({ cx, cy, rx = 30 }) {
 function Leaves({ x, y, scale = 1, flip = false }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${flip ? -scale : scale} ${scale})`} opacity="0.85">
-      <path d="M0 0c9-3 17-11 19-21C10-19 2-11 0 0z" fill="#6C8B63" />
-      <path d="M2 6c10 1 20-3 25-11-9-4-20-1-25 11z" fill="#84A277" />
+      <path d="M0 0c9-3 17-11 19-21C10-19 2-11 0 0z" fill="#6C3BFF" />
+      <path d="M2 6c10 1 20-3 25-11-9-4-20-1-25 11z" fill="#2583FF" />
     </g>
   )
 }
@@ -84,7 +84,7 @@ function Leaves({ x, y, scale = 1, flip = false }) {
 function Pill({ x, y, w = 40, h = 13, label, dark = false }) {
   return (
     <g>
-      <rect x={x} y={y} width={w} height={h} rx={h / 2} fill={dark ? '#2F4A32' : SURFACE} />
+      <rect x={x} y={y} width={w} height={h} rx={h / 2} fill={dark ? '#0B1024' : SURFACE} />
       <text
         x={x + w / 2}
         y={y + h / 2 + 2.6}
@@ -92,7 +92,7 @@ function Pill({ x, y, w = 40, h = 13, label, dark = false }) {
         fontSize="6"
         fontWeight="700"
         letterSpacing="0.4"
-        fill={dark ? '#F6F1E7' : '#2F4A32'}
+        fill={dark ? '#FFFFFF' : '#0B1024'}
       >
         {label}
       </text>
@@ -107,7 +107,7 @@ function Play({ cx, cy, r = 14 }) {
       <circle cx={cx} cy={cy} r={r} fill="#fff" opacity="0.94" />
       <path
         d={`M${cx - r * 0.28} ${cy - r * 0.4}l${r * 0.72} ${r * 0.4}l${-r * 0.72} ${r * 0.4}z`}
-        fill="#2F4A32"
+        fill="#0B1024"
       />
     </g>
   )
@@ -127,10 +127,10 @@ const SCENES = {
       <Leaves x={186} y={40} scale={1.05} flip />
       <Podium cx={132} cy={92} rx={34} />
       <Bottle id={id} x={132} y={54} scale={1.15} />
-      <text x="20" y="42" fontSize="13" fontWeight="800" letterSpacing="0.6" fill="#2F4A32">
+      <text x="20" y="42" fontSize="13" fontWeight="800" letterSpacing="0.6" fill="#0B1024">
         NATURAL
       </text>
-      <text x="20" y="58" fontSize="13" fontWeight="800" letterSpacing="0.6" fill="#2F4A32">
+      <text x="20" y="58" fontSize="13" fontWeight="800" letterSpacing="0.6" fill="#0B1024">
         SKINCARE
       </text>
       <text x="20" y="72" fontSize="7" fill="#5B6B55">
@@ -148,7 +148,7 @@ const SCENES = {
       <Leaves x={176} y={38} scale={0.85} flip />
       <Podium cx={118} cy={88} rx={30} />
       <Bottle id={id} x={118} y={52} />
-      <text x="18" y="46" fontSize="10" fontWeight="800" letterSpacing="0.5" fill="#2F4A32">
+      <text x="18" y="46" fontSize="10" fontWeight="800" letterSpacing="0.5" fill="#0B1024">
         PURE GLOW
       </text>
       <text x="18" y="60" fontSize="6.5" fill="#5B6B55">
@@ -165,13 +165,13 @@ const SCENES = {
       <Leaves x={30} y={112} scale={0.75} />
       <Podium cx={150} cy={92} rx={26} />
       <Bottle id={id} x={150} y={58} scale={0.86} />
-      <text x="16" y="44" fontSize="15" fontWeight="900" letterSpacing="0.5" fill="#B4762E">
+      <text x="16" y="44" fontSize="15" fontWeight="900" letterSpacing="0.5" fill="#6C3BFF">
         SUMMER
       </text>
-      <text x="16" y="60" fontSize="15" fontWeight="900" letterSpacing="0.5" fill="#B4762E">
+      <text x="16" y="60" fontSize="15" fontWeight="900" letterSpacing="0.5" fill="#6C3BFF">
         SALE
       </text>
-      <text x="16" y="74" fontSize="8" fontWeight="700" fill="#2F4A32">
+      <text x="16" y="74" fontSize="8" fontWeight="700" fill="#0B1024">
         UP TO 50% OFF
       </text>
       <Pill x={16} y={82} w={40} h={12} label="SHOP NOW" />
@@ -181,18 +181,18 @@ const SCENES = {
   // Carousel Ads — a sequence of slides.
   carouselAd: (id) => (
     <>
-      <Backdrop id={id} from="#EDE6DA" to="#DFE5DA" />
+      <Backdrop id={id} from="#EEF1FB" to="#E4E9F8" />
       <g>
         <rect x="8" y="16" width="52" height="88" rx="6" fill="#F7F2E9" />
         <Podium cx={34} cy={82} rx={17} />
         <Bottle id={id} x={34} y={58} scale={0.62} shadow={false} />
-        <rect x="18" y="26" width="32" height="4" rx="2" fill="#B9C0B2" />
+        <rect x="18" y="26" width="32" height="4" rx="2" fill="#C9D2EC" />
       </g>
       <g>
         <rect x="66" y="10" width="60" height="100" rx="7" fill="#FFFFFF" />
-        <circle cx="96" cy="52" r="24" fill="#EFE9DC" />
+        <circle cx="96" cy="52" r="24" fill="#EEF1FB" />
         <Bottle id={id} x={96} y={50} scale={0.78} />
-        <text x="96" y="26" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#2F4A32">
+        <text x="96" y="26" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#0B1024">
           NOURISH
         </text>
         <Pill x={78} y={90} w={36} h={11} label="SHOP" dark />
@@ -201,7 +201,7 @@ const SCENES = {
         <rect x="132" y="16" width="52" height="88" rx="6" fill="#F7F2E9" />
         <Podium cx={158} cy={82} rx={17} />
         <Bottle id={id} x={158} y={58} scale={0.62} shadow={false} />
-        <rect x="142" y="26" width="32" height="4" rx="2" fill="#B9C0B2" />
+        <rect x="142" y="26" width="32" height="4" rx="2" fill="#C9D2EC" />
       </g>
     </>
   ),
@@ -216,14 +216,14 @@ const SCENES = {
       <Bottle id={id} x={100} y={52} />
       <Play cx={100} cy={58} r={15} />
       <rect x="14" y="104" width="172" height="4" rx="2" fill="#fff" opacity="0.55" />
-      <rect x="14" y="104" width="72" height="4" rx="2" fill="#2F4A32" opacity="0.75" />
+      <rect x="14" y="104" width="72" height="4" rx="2" fill="#0B1024" opacity="0.75" />
     </>
   ),
 
   // Text to Video — a prompt becoming a shot.
   textVideo: (id) => (
     <>
-      <Backdrop id={id} from="#E9E7F0" to="#DFE5DA" />
+      <Backdrop id={id} from="#EEF1FB" to="#E4E9F8" />
       <g>
         <rect x="12" y="26" width="70" height="52" rx="7" fill={SURFACE} />
         <rect x="20" y="36" width="52" height="4" rx="2" fill="#C3C7CE" />
@@ -237,7 +237,7 @@ const SCENES = {
       </g>
       <path d="M88 52h12M96 47l5 5-5 5" stroke="#8A9186" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       <g>
-        <rect x="108" y="20" width="80" height="64" rx="7" fill="#EFE9DC" />
+        <rect x="108" y="20" width="80" height="64" rx="7" fill="#EEF1FB" />
         <Podium cx={148} cy={70} rx={22} />
         <Bottle id={id} x={148} y={44} scale={0.72} />
         <Play cx={148} cy={52} r={12} />
@@ -250,10 +250,10 @@ const SCENES = {
   // Product Showcase — the product turned through a shot.
   showcase: (id) => (
     <>
-      <Backdrop id={id} from="#E6EEE9" to="#DCE6DE" />
+      <Backdrop id={id} from="#EEF1FB" to="#E4E9F8" />
       <path
         d="M46 74a54 34 0 0 1 108 0"
-        stroke="#9FB4A3"
+        stroke="#B9C2F5"
         strokeWidth="1.6"
         fill="none"
         strokeDasharray="4 4"
@@ -269,20 +269,20 @@ const SCENES = {
   // AI Ad Copy — the words, laid out as they will run.
   adCopy: (id) => (
     <>
-      <Backdrop id={id} from="#F4EDE6" to="#EBE3DA" />
+      <Backdrop id={id} from="#F5F3FF" to="#ECE9FB" />
       <rect x="14" y="16" width="172" height="88" rx="8" fill={SURFACE} />
-      <rect x="26" y="28" width="86" height="7" rx="3.5" fill="#2F4A32" />
-      <rect x="26" y="42" width="120" height="4.5" rx="2.25" fill="#CFD5CB" />
-      <rect x="26" y="52" width="104" height="4.5" rx="2.25" fill="#CFD5CB" />
-      <rect x="26" y="62" width="116" height="4.5" rx="2.25" fill="#CFD5CB" />
+      <rect x="26" y="28" width="86" height="7" rx="3.5" fill="#0B1024" />
+      <rect x="26" y="42" width="120" height="4.5" rx="2.25" fill="#D9DFEF" />
+      <rect x="26" y="52" width="104" height="4.5" rx="2.25" fill="#D9DFEF" />
+      <rect x="26" y="62" width="116" height="4.5" rx="2.25" fill="#D9DFEF" />
       <Pill x={26} y={76} w={44} h={14} label="SHOP NOW" dark />
       <g opacity="0.55">
-        <rect x="80" y="76" width="38" height="14" rx="7" fill="#EFE9DC" />
-        <rect x="126" y="76" width="38" height="14" rx="7" fill="#EFE9DC" />
+        <rect x="80" y="76" width="38" height="14" rx="7" fill="#EEF1FB" />
+        <rect x="126" y="76" width="38" height="14" rx="7" fill="#EEF1FB" />
       </g>
       <path
         d="M162 30l2 4.6 5 .5-3.8 3.3 1.1 4.9-4.3-2.6-4.3 2.6 1.1-4.9-3.8-3.3 5-.5z"
-        fill="#C98A3E"
+        fill="#6C3BFF"
       />
     </>
   ),

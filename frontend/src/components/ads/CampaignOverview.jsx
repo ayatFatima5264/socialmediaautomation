@@ -26,7 +26,7 @@ const TILES = [
   { key: 'banner', label: 'Banners', accent: 'bg-violet-400' },
   { key: 'video', label: 'Videos', accent: 'bg-amber-400' },
   { key: 'copy', label: 'AI Copy', accent: 'bg-rose-400' },
-  { key: 'carousel', label: 'Carousel', accent: 'bg-emerald-400' },
+  { key: 'carousel', label: 'Carousel', accent: 'bg-blue-400' },
 ]
 
 /** Assets carrying a timestamp for one of the two delivery states. */
@@ -51,7 +51,7 @@ export default function CampaignOverview({ counts, assets = [], loading }) {
         <CampaignStatTile
           compact
           label="Published"
-          accent="bg-emerald-500"
+          accent="bg-blue-500"
           value={delivered(assets, 'publishedAt')}
           loading={loading}
         />

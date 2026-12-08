@@ -66,7 +66,7 @@ export default function DeleteAccountModal({ email, busy, error, onConfirm, onCl
         <p className="mt-3 text-xs text-muted">
           Posts already published to Facebook, Instagram, Threads, Pinterest, LinkedIn
           or X stay on those platforms — they live in your own profiles, and deleting
-          your AutoSocial AI account does not reach into them. Remove those from each
+          your Xelobot account does not reach into them. Remove those from each
           platform directly.
         </p>
 

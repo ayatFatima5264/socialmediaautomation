@@ -178,4 +178,4 @@ If you only act on three things from this list:
 
 Everything else is optimisation. Those three are the strategy.
 
-**Want to stay consistent while you focus on the specifics?** [Start free with AutoSocial AI](/register) — generate and schedule a full content plan, then spend your time on the parts that actually differentiate you. No credit card required. See the [features](/features) or read more on the [blog](/blog).
+**Want to stay consistent while you focus on the specifics?** [Start free with Xelobot](/register) — generate and schedule a full content plan, then spend your time on the parts that actually differentiate you. No credit card required. See the [features](/features) or read more on the [blog](/blog).

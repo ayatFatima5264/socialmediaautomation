@@ -149,4 +149,4 @@ Your advantages — knowing your customers, responding fast, being specific, hav
 
 Write the brief. Pick one platform. Batch a fortnight. Reply personally. Review at ninety days. That sequence has worked for a lot of very small businesses, and it does not require a marketing department — just Tuesday evening.
 
-**Ready to start?** [Create a free AutoSocial AI account](/register) and generate your first content plan in minutes — captions, images, and scheduling included, with a review step before anything publishes. See what is included on the [pricing page](/pricing), or [get in touch](/contact) if you would like a hand setting it up.
+**Ready to start?** [Create a free Xelobot account](/register) and generate your first content plan in minutes — captions, images, and scheduling included, with a review step before anything publishes. See what is included on the [pricing page](/pricing), or [get in touch](/contact) if you would like a hand setting it up.

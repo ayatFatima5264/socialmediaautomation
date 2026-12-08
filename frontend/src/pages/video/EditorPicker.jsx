@@ -37,7 +37,7 @@ export default function EditorPicker() {
         title="Video Editor"
         subtitle="Pick a project to edit. The timeline, the preview and the export all work from the same project."
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
         actions={
           <Link to="/video/create" className="btn btn-primary btn-sm">
             <VideoIcon name="plus" className="h-4 w-4" />

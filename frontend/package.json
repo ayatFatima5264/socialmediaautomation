@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check:layout": "node scripts/check-layout.mjs"
+    "check:layout": "node scripts/check-layout.mjs",
+    "test:ui": "node --test tests/ui.test.js"
   },
   "dependencies": {
     "react": "^18.3.1",

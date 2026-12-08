@@ -40,7 +40,7 @@ function resolveSiteUrl(env = process.env) {
   if (env.VERCEL_PROJECT_PRODUCTION_URL) {
     return `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`.replace(/\/$/, '')
   }
-  return 'https://autosocial.zaions.com'
+  return 'https://xelobot.com'
 }
 
 const esc = (s) =>

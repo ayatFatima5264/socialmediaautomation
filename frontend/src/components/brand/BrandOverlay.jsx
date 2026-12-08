@@ -57,7 +57,7 @@ function LayerNode({ layer, frame, idPrefix }) {
       <ellipse
         cx={box.x + box.w / 2} cy={box.y + box.h / 2}
         rx={box.w / 2} ry={box.h / 2}
-        fill={layer.fill || '#1f8a5b'}
+        fill={layer.fill || '#6c3bff'}
         stroke={layer.stroke}
         strokeWidth={(layer.strokeWidth ?? 0) * frame.width}
         opacity={opacity}

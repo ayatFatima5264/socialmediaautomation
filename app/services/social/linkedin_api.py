@@ -29,7 +29,9 @@ LINKEDIN_API_BASE = "https://api.linkedin.com/rest"
 
 # Transient-failure retry policy (network hiccups + 5xx). Auth (401) and
 # rate limits (429) are NOT retried — the caller surfaces a clear message.
-_MAX_ATTEMPTS = 3
+# This helper currently serves write endpoints only. Do not retry ambiguous
+# POST failures: LinkedIn may have accepted the post before the response failed.
+_MAX_ATTEMPTS = 1
 _BACKOFF_BASE = 0.5  # seconds → 0.5, 1.0 between attempts
 
 

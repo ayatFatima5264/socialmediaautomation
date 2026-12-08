@@ -160,7 +160,7 @@ def _flag_if_auth_error(
 def _status_for(exc: pinterest_api.PinterestAPIError) -> int:
     """Map a Pinterest failure to the status THIS API returns.
 
-    Never 401: that status means "your AutoSocial session is invalid", and the
+    Never 401: that status means "your Xelobot session is invalid", and the
     frontend clears the login token when it sees one. Pinterest rejecting its
     own token is an upstream problem with one connected account — it must not
     sign the user out of the app. Those cases become 409 ("reconnect Pinterest"),

@@ -20,7 +20,7 @@ import {
 // ---------------------------------------------------------------------------
 
 const TINTS = {
-  emerald: 'bg-emerald-500/12 text-emerald-600',
+  emerald: 'bg-accent/12 text-accent',
   amber: 'bg-amber-500/12 text-amber-600',
   rose: 'bg-rose-500/12 text-rose-600',
   violet: 'bg-violet-500/12 text-violet-600',
@@ -33,12 +33,13 @@ export default function AdsHero() {
         {/* ---- The promise -------------------------------------------- */}
         <div className="bg-accent-soft px-5 py-6 md:px-7 md:py-8">
           <h1 className="text-2xl font-black leading-tight tracking-tight text-body md:text-3xl">
-            AI Ads Studio
+            Ads Agent
           </h1>
 
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-            Start a campaign, brief it once, and every tool — creatives, banners, videos,
-            carousels and copy — works from it. Nothing asks you the same question twice.
+            Brief one campaign and the agent builds every creative from it —
+            banners, videos, carousels and copy. Nothing asks you the same
+            question twice.
           </p>
 
           <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2">

@@ -171,4 +171,4 @@ Set your slots. Build a two-week buffer. Batch monthly. Review weekly. Check tha
 
 Do those six things and your social presence will look considerably more organised than the effort it costs you — which is exactly the point.
 
-**Want a queue that runs itself?** [Try AutoSocial AI free](/register) — generate a balanced plan, review the whole calendar, and let it publish across your connected accounts with visible status on every post. No credit card required. Explore the [features](/features) to see how the planner and scheduler work together.
+**Want a queue that runs itself?** [Try Xelobot free](/register) — generate a balanced plan, review the whole calendar, and let it publish across your connected accounts with visible status on every post. No credit card required. Explore the [features](/features) to see how the planner and scheduler work together.

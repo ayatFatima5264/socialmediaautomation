@@ -9,6 +9,7 @@ import {
   Split,
 } from './_ui.jsx'
 import Seo from '../../components/Seo.jsx'
+import Logo from '../../components/Logo.jsx'
 import Icon from '../../components/marketing/Icon.jsx'
 import ProductFrame from '../../components/marketing/ProductFrame.jsx'
 import PlatformIcon from '../../components/PlatformIcon.jsx'
@@ -45,25 +46,25 @@ const STEPS = [
   {
     icon: 'link',
     title: 'Connect',
-    body: 'Link each network once. Status and token health stay visible on one screen.',
-    shot: { src: '/product/social-accounts.webp', w: 1600, h: 1003, alt: 'The Social Accounts screen with five networks connected' },
+    body: 'Link each network once. Xelobot keeps the connection status visible, so you are not finding out from a failed post.',
+    shot: { src: '/product/social-accounts.webp', w: 1600, h: 1003, alt: 'The Social Accounts screen with five networks connected and two ready to add' },
   },
   {
-    icon: 'pencil',
-    title: 'Create',
-    body: 'Write it yourself or start from an idea, a link or a file, then edit the draft.',
-    shot: { src: '/product/ai-generator.webp', w: 1600, h: 960, alt: 'The AI Generator showing a draft per platform' },
+    icon: 'sparkle',
+    title: 'Instruct',
+    body: 'Tell your AI employee what you need — a post, a week of content, a campaign — in plain language.',
+    shot: { src: '/product/ai-generator.webp', w: 1600, h: 960, alt: 'The Generator Agent showing a draft per platform after a short instruction' },
   },
   {
     icon: 'calendar',
-    title: 'Plan',
-    body: 'Put posts on the calendar, or let the planner lay out a whole fortnight.',
-    shot: { src: '/product/scheduler.webp', w: 1600, h: 1003, alt: 'The Scheduler month calendar with scheduled posts' },
+    title: 'Review',
+    body: 'Its agents plan, write and design. You check the drafts and approve what actually goes out.',
+    shot: { src: '/product/scheduler.webp', w: 1600, h: 1003, alt: 'The Scheduler month calendar with posts waiting for review and scheduling' },
   },
   {
     icon: 'send',
     title: 'Publish',
-    body: 'Publish now or leave it scheduled. Everything that went out stays in Post History.',
+    body: 'Publish now or let the schedule run. Everything that went out stays in Post History.',
     shot: { src: '/product/post-history.webp', w: 1600, h: 1003, alt: 'The Post History table showing published and scheduled posts' },
   },
 ]
@@ -71,32 +72,36 @@ const STEPS = [
 const REASONS = [
   {
     icon: 'library',
-    title: 'One workspace',
-    body: 'Caption, image, preview, calendar and the connection to each network are the same screen — not four subscriptions and a downloads folder.',
+    title: 'One employee, many skills',
+    body: 'Planning, writing, visuals and scheduling are jobs your Xelobot handles in one workspace — not four subscriptions and a downloads folder.',
   },
   {
-    icon: 'pencil',
-    title: 'Less retyping',
-    body: 'One idea becomes a draft for every network you selected, each already inside that network\'s character limit.',
+    icon: 'sparkle',
+    title: 'One instruction, every network',
+    body: 'Describe the outcome once. Xelobot writes a draft for each network you selected, already inside that network\'s limits.',
   },
   {
     icon: 'palette',
-    title: 'Consistent branding',
-    body: 'Your business profile and Brand Kit are applied to every generation, so drafts arrive sounding and looking like you.',
+    title: 'It learns your brand',
+    body: 'Your business profile and Brand Kit are applied to the work, so drafts arrive sounding and looking like you.',
   },
   {
     icon: 'calendar',
-    title: 'Easier planning',
-    body: 'See the month rather than the next post. Nothing is scheduled until you have read it and approved it.',
+    title: 'Plan in a sentence',
+    body: 'Ask for a week or a month of content. The Planner Agent proposes the plan and the calendar, and waits for your approval.',
   },
   {
-    icon: 'send',
-    title: 'Publishing in one place',
-    body: 'Six networks from one screen, with per-platform previews and warnings before anything goes out.',
+    icon: 'shield',
+    title: 'You stay in control',
+    body: 'Sensitive actions need your confirmation. Nothing is published, scheduled or deleted without you seeing it first.',
   },
 ]
 
 const FAQ = [
+  {
+    q: 'What can the agents actually do?',
+    a: 'Tell Xelobot what you need and the right agent picks it up: the Planner Agent builds a content plan, the Generator Agent writes posts, the Image Agent designs visuals, and the scheduler handles timing. Analytics reads the results your connected platforms report. Sensitive actions — publishing, scheduling, deleting or changing account settings — wait for your confirmation.',
+  },
   {
     q: 'Which platforms can I publish to?',
     a: 'Instagram, Facebook, LinkedIn, X, Threads and Pinterest. You connect one account per network, and you can publish to any combination of them from a single screen.',
@@ -107,11 +112,11 @@ const FAQ = [
   },
   {
     q: 'Will the writing sound like my brand?',
-    a: 'You fill in a business profile once — what you do, who you are talking to, how you sound, what you are trying to achieve. Every generation is written with that context, so drafts start closer to publishable. You can still edit every word.',
+    a: 'You fill in a business profile once — what you do, who you are talking to, how you sound, what you are trying to achieve. Every agent works with that context, so drafts start closer to publishable. You can still edit every word.',
   },
   {
-    q: 'Can I edit anything before it publishes?',
-    a: 'Yes, and nothing publishes on its own. Generated drafts are fully editable, and posts created by the Content Planner sit in a review step until you approve them.',
+    q: 'Does Xelobot publish on its own?',
+    a: 'Not unless you explicitly enable it. Drafts and planner posts wait for your approval, and Autopilot keeps auto-publishing off until you turn it on at activation. Even then, a post already being sent is allowed to finish.',
   },
   {
     q: 'Can I see how a post will look on each network?',
@@ -119,7 +124,7 @@ const FAQ = [
   },
   {
     q: 'Where do the images come from?',
-    a: 'Three places: AI image generation, the built-in media library of curated stock photography, or your own uploads. Images can be edited on a layer canvas, and your Brand Kit can be applied over them.',
+    a: 'Three places: the Image Agent, the built-in media library of curated stock photography, or your own uploads. Images can be edited on a layer canvas, and your Brand Kit can be applied over them.',
   },
   {
     q: 'Is there a free plan?',
@@ -127,9 +132,78 @@ const FAQ = [
   },
   {
     q: 'What is not built yet?',
-    a: 'Analytics and team collaboration. There is no performance reporting inside AutoSocial AI today, and no shared workspaces, roles or approval routing between teammates. Both are in development, and we would rather say so here than let you find out after signing up.',
+    a: 'Team collaboration. There are no shared workspaces, roles or approval routing between teammates yet. It is in development, and we would rather say so here than let you find out after signing up.',
   },
 ]
+
+// The hero's right-hand visual. It is a composition of the real logo, the
+// platform icons and neutral UI chrome - intentionally no invented metrics,
+// testimonials or product screenshots.
+function HeroVisual() {
+  return (
+    <div className="relative mx-auto w-full max-w-[30rem] px-2 py-6 sm:px-6">
+      {/* Orbit rings behind the card. */}
+      <div className="pointer-events-none absolute inset-8 rounded-full border border-accent-line/50" />
+      <div className="pointer-events-none absolute inset-20 rounded-full border border-blue/30" />
+
+      <div className="relative overflow-hidden rounded-[1.75rem] border border-line bg-surface p-6 shadow-[0_40px_90px_-45px_rgba(11,16,36,0.5)] sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-accent/20 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-16 -left-16 h-44 w-44 rounded-full bg-blue/20 blur-2xl" />
+
+        <div className="relative flex flex-col items-center gap-5 text-center">
+          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-inset px-3 py-1 text-xs font-semibold text-muted">
+            <span className="h-1.5 w-1.5 rounded-full gradient-brand" />
+            Xelobot agent workspace
+          </span>
+
+          {/* The brand lockup on a clean light surface. */}
+          <div className="grid h-24 w-full place-items-center rounded-2xl border border-line bg-page">
+            <Logo size={34} />
+          </div>
+
+          {/* Neutral draft lines - a sketch of a post being written. */}
+          <div className="w-full space-y-2.5">
+            {[92, 74, 84].map((w) => (
+              <div key={w} className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full gradient-brand" />
+                <span
+                  className="h-2.5 rounded-full bg-inset"
+                  style={{ width: `${w}%` }}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div className="flex w-full items-center justify-between rounded-xl border border-line bg-surface px-3 py-2">
+            <span className="text-xs text-muted">Ready to publish on</span>
+            <span className="flex -space-x-1.5">
+              {PLATFORM_KEYS.slice(0, 5).map((key) => (
+                <span
+                  key={key}
+                  className="grid h-7 w-7 place-items-center rounded-full border border-line bg-surface"
+                >
+                  <PlatformIcon platform={key} size={14} />
+                </span>
+              ))}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Floating chips. Hidden on very small screens so nothing overlaps. */}
+      <div className="absolute -left-1 top-10 hidden items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 shadow-lg sm:flex">
+        <span className="grid h-7 w-7 place-items-center rounded-lg gradient-brand text-sm text-white">
+          ✦
+        </span>
+        <span className="text-xs font-semibold text-body">Agent working</span>
+      </div>
+      <div className="absolute -right-1 bottom-10 hidden items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 shadow-lg sm:flex">
+        <Icon name="calendar" size={16} className="text-accent" />
+        <span className="text-xs font-semibold text-body">Ready for review</span>
+      </div>
+    </div>
+  )
+}
 
 export default function Home() {
   return (
@@ -137,82 +211,65 @@ export default function Home() {
       <Seo jsonLd={JSON_LD} />
 
       {/* ---- Hero ------------------------------------------------------- */}
-      {/* Two columns rather than a centred stack: the copy and the product sit
-          side by side, so the screenshot is visible without scrolling instead of
-          waiting below a full screen of type. The columns collapse to one below
-          `lg`, where there is no room for both.
-          Top padding is smaller than the bottom — this section sits directly
-          under the header, which already supplies the separation. */}
-      <section className="border-b border-line bg-surface pb-12 pt-10 md:pb-16 md:pt-14">
+      {/* Copy on the left, a branded AI workspace visual on the right. The
+          visual is built from the real logo, the platform icons and neutral
+          UI chrome - no invented product claims or fake metrics. */}
+      <section className="hero-glow relative overflow-hidden border-b border-line">
         <Container>
-          {/* The screenshot column is the wider of the two: it is the thing the
-              page is actually selling, and the copy beside it is short enough
-              not to need the room. */}
-          <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12">
-            {/* ---- Copy ---------------------------------------------------- */}
+          <div className="grid items-center gap-12 py-14 md:py-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] lg:gap-14">
             <div>
-              {/* Capped at 48px. At 60px this heading set on four lines in a
-                  column this width, which made the copy taller than the
-                  screenshot next to it and threw the whole row out of balance. */}
-              <h1 className="text-balance text-4xl font-bold leading-[1.06] tracking-tight md:text-5xl">
-                Create, plan &amp; publish{' '}
-                <span className="text-accent">social content</span> from one place
+              <span className="inline-flex items-center gap-2 rounded-full border border-accent-line bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
+                <span className="h-1.5 w-1.5 rounded-full gradient-brand" />
+                Your AI social media employee
+              </span>
+
+              <h1 className="mt-5 text-balance text-4xl font-bold leading-[1.05] tracking-tight md:text-[3.4rem]">
+                Tell Xelobot what you want.{' '}
+                <span className="gradient-text">Xelobot does the work.</span>
               </h1>
+
               <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted">
-                One workspace for social media: write the post or let AI draft it,
-                generate or choose the image, see exactly how it will look on each
-                network, then schedule it and publish.
+                Xelobot is an AI social media employee. It understands your
+                instructions and uses agents to plan, write, design visuals and
+                prepare posts for every network. You review and approve before
+                anything goes live.
               </p>
 
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link to="/register" className="btn btn-primary px-7 py-3 text-base">
-                  Start free
+                  Meet your agent
                 </Link>
                 <Link to="/features" className="btn btn-secondary px-7 py-3 text-base">
-                  See how it works
+                  See what it can do
                 </Link>
               </div>
 
+              {/* Supported networks, directly under the primary action. */}
+              <div className="mt-9 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line pt-6">
+                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
+                  Publish to
+                </span>
+                {PLATFORM_KEYS.map((key) => (
+                  <span
+                    key={key}
+                    className="inline-flex items-center gap-1.5 text-sm text-muted"
+                    title={PLATFORMS[key].label}
+                  >
+                    <PlatformIcon platform={key} size={20} />
+                    <span className="hidden sm:inline">{PLATFORMS[key].label}</span>
+                  </span>
+                ))}
+              </div>
+
+              <p className="mt-5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+                <Icon name="shield" size={16} className="text-accent" />
+                Free plan available <span aria-hidden="true">•</span> No credit card
+                required
+              </p>
             </div>
 
-            {/* ---- The product itself --------------------------------------
-                The Create Post screen rather than the dashboard: at 1600x960 it
-                is close to the height of the copy beside it, where the
-                dashboard shot is a 1600x621 strip that reads as small however
-                wide the column gets. It is also the screen that shows what the
-                headline claims — writing, the image, and the live preview. */}
-            <ProductFrame
-              priority
-              src="/product/create-post.webp"
-              width={1600}
-              height={960}
-              mobileSrc="/product/m-create-post.webp"
-              mobileWidth={860}
-              mobileHeight={1720}
-              label="autosocial.ai/create"
-              alt="The Create Post screen: platform selection, a written caption with an attached image, and a live Instagram preview of the finished post beside it"
-            />
+            <HeroVisual />
           </div>
-
-          {/* ---- Networks ------------------------------------------------ */}
-          <ul className="mt-12 flex flex-wrap items-center justify-center gap-y-3 border-t border-line pt-8 sm:divide-x sm:divide-line">
-            {PLATFORM_KEYS.map((key) => (
-              <li
-                key={key}
-                className="flex items-center gap-2 px-4 text-sm text-muted sm:px-6"
-              >
-                <PlatformIcon platform={key} size={22} />
-                {PLATFORMS[key].label}
-              </li>
-            ))}
-          </ul>
-
-          <p className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm text-muted">
-            <Icon name="shield" size={16} className="text-accent" />
-            Free plan available <span aria-hidden="true">•</span> No credit card
-            required <span aria-hidden="true">•</span> Built for creators and
-            businesses
-          </p>
         </Container>
       </section>
 
@@ -221,7 +278,7 @@ export default function Home() {
         <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16">
           <SectionHead
             eyebrow="The problem"
-            title="Most social posts pass through four tools before they go live"
+            title="Social media is a full-time job made of five part-time ones"
           />
           <div className="max-w-xl space-y-5 text-lg leading-relaxed text-muted">
             <p>
@@ -232,8 +289,9 @@ export default function Home() {
               on Friday.
             </p>
             <p className="text-body">
-              AutoSocial AI keeps those steps together: the writing, the image,
-              the preview, the calendar, and the connection to each network.
+              Xelobot takes the brief and does the work: it plans, writes,
+              designs, schedules and prepares the post for every network, then
+              hands it back for your approval.
             </p>
           </div>
         </div>
@@ -247,20 +305,20 @@ export default function Home() {
               src="/product/ai-generator.webp"
               width={1600}
               height={960}
-              label="autosocial.ai/generate"
-              alt="The AI Generator with an idea typed on the left and finished Instagram and Facebook drafts on the right, each with its own character count and hashtags"
+              label="xelobot.com/generate"
+              alt="The Generator Agent with an instruction typed on the left and four finished drafts on the right for Instagram, Facebook, LinkedIn and X, each with its own character count and hashtags"
             />
           }
         >
           <SectionHead
-            eyebrow="Create"
-            title="Start from an idea — or a link, a document, or a post you have already written"
-            subtitle="Describe what you want and get a draft written for each network you selected. Adjust the tone, translate it, shorten it, or write the whole thing yourself."
+            eyebrow="Generator Agent"
+            title="Tell it what you need — in a sentence"
+            subtitle="Describe the post, paste a link, drop in a document, or hand over something you already published. The Generator Agent writes a separate draft for each network you selected."
           />
           <PointList
             items={[
-              'Sources: a prompt, a blog or product URL, pasted text, a PDF, DOCX or TXT file, an image, or an existing post to rewrite',
-              'AI Assist rewrites, shortens, expands, changes tone, or translates into eight languages',
+              'Sources: an instruction, a blog or product URL, pasted text, a PDF, DOCX or TXT file, an image, or an existing post to rewrite',
+              'Ask it to rewrite, shorten, expand, change tone or translate into eight languages',
               'A character counter tracks the tightest limit among the platforms you picked',
             ]}
           />
@@ -276,19 +334,19 @@ export default function Home() {
               src="/product/brand-kit.webp"
               width={1600}
               height={1003}
-              label="autosocial.ai/business-profile"
+              label="xelobot.com/business-profile"
               alt="The Brand Kit section of the business profile: logo upload, three brand colours, contact details, and a live preview of how the branding is laid over an image"
             />
           }
         >
           <SectionHead
-            eyebrow="Brand"
-            title="Set your brand once. Every draft starts there"
-            subtitle="Your business profile — what you do, who you are talking to, how you sound, what you are trying to achieve — is applied to every generation, so drafts arrive closer to publishable."
+            eyebrow="Business context"
+            title="Tell it about your brand once"
+            subtitle="Your business profile — what you do, who you are talking to, how you sound, what you are trying to achieve — is applied to the work, so drafts arrive closer to publishable."
           />
           <PointList
             items={[
-              'Industry, description, audience, brand voice and goals feed every generation',
+              'Industry, description, audience, brand voice and goals steer every agent',
               'Brand Kit holds your logo, colours and contact details',
               'Branding is laid over generated images as layers you can still move and edit',
             ]}
@@ -304,15 +362,15 @@ export default function Home() {
               src="/product/content-planner.webp"
               width={1600}
               height={960}
-              label="autosocial.ai/planner"
-              alt="The Content Planner review step: posts grouped by day, each with its platform, content type, a pending badge, a scheduled time and edit, regenerate and delete actions"
+              label="xelobot.com/planner"
+              alt="The Planner Agent review step: posts grouped by day, each with its platform, content type, a pending badge, a scheduled time and edit, regenerate and delete actions"
             />
           }
         >
           <SectionHead
-            eyebrow="Plan"
-            title="See the whole fortnight, not just the next post"
-            subtitle="Choose how far ahead to plan and how often to post. AutoSocial AI proposes a theme and a topic for each day, writes the posts, and lays them out on a calendar."
+            eyebrow="Planner Agent"
+            title="Ask for a fortnight, not just the next post"
+            subtitle="Say how far ahead to plan and how often to post. The Planner Agent proposes a theme and a topic for each day, writes the posts, and lays them out for review."
           />
           <PointList
             items={[
@@ -333,7 +391,7 @@ export default function Home() {
             mobileSrc="/product/m-scheduler.webp"
             mobileWidth={860}
             mobileHeight={1720}
-            label="autosocial.ai/scheduler"
+            label="xelobot.com/scheduler"
             alt="The Scheduler: a month calendar with scheduled posts on their days beside a pending queue with publish and cancel actions"
             caption="Everything queued sits on one calendar, with a pending list you can publish early or cancel from."
           />
@@ -349,14 +407,14 @@ export default function Home() {
               src="/product/social-accounts.webp"
               width={1600}
               height={1003}
-              label="autosocial.ai/accounts"
-              alt="The Social Accounts screen showing five of six networks connected, with per-account status, last sync times and reconnect actions"
+              label="xelobot.com/accounts"
+              alt="The Social Accounts screen with eight platform cards: five connected, one needing reconnection and two ready to add, each with status and last sync time"
             />
           }
         >
           <SectionHead
             eyebrow="Connect"
-            title="Connect each account once"
+            title="Your employee needs the keys"
             subtitle="Six networks, one connection each, all on one screen with their current status. When a token expires you refresh it from the same card — you do not find out because a post failed."
           />
           <PointList
@@ -372,16 +430,16 @@ export default function Home() {
       {/* ---- Media ------------------------------------------------------ */}
       <Section tone="surface">
         <SectionHead
-          eyebrow="Media"
-          title="Your images and a stock library, in one search box"
-          subtitle="Everything you have uploaded plus a curated stock set, filtered by category, tag and shape, and droppable straight onto the canvas."
+          eyebrow="Image Agent"
+          title="Visuals made where the copy is written"
+          subtitle="Everything you have uploaded plus a curated stock set, filtered by category, tag and shape. Ask the Image Agent for something new, or drop an existing image straight onto the canvas."
         />
         <div className="mt-10">
           <ProductFrame
             src="/product/media-library.webp"
             width={1600}
             height={1003}
-            label="autosocial.ai/ads/media-library"
+            label="xelobot.com/ads/media-library"
             alt="The Media Library: All, My Library and Stock tabs above a search box, category filter chips, and a grid of stock photographs"
           />
         </div>
@@ -395,14 +453,14 @@ export default function Home() {
               src="/product/ads-studio.webp"
               width={1600}
               height={960}
-              label="autosocial.ai/ads"
-              alt="A campaign inside AI Ads Studio, listing the creative tools it can run: product ads, banner generator, carousel ads, four video tools, ad copy, headlines and CTAs"
+              label="xelobot.com/ads"
+              alt="A campaign inside Ads Agent, listing the creative tools it can run: product ads, banner generator, carousel ads, four video tools, ad copy, headlines and CTAs"
             />
           }
         >
           <SectionHead
-            eyebrow="Ads Studio"
-            title="Ad creative lives in the same workspace"
+            eyebrow="Ads Agent"
+            title="Campaign work, briefed once"
             subtitle="Brief a campaign once — what you are advertising, to whom, on which platforms — and every tool inside it works from that brief instead of asking again."
           />
           <PointList
@@ -414,7 +472,7 @@ export default function Home() {
             ]}
           />
           <p className="mt-6 text-sm text-muted">
-            Ad performance reporting is not part of AutoSocial AI — campaigns are
+            Ad performance reporting is not part of Xelobot — campaigns are
             where the creative is made, not where results are measured.
           </p>
         </Split>
@@ -424,8 +482,8 @@ export default function Home() {
       <Section tone="surface">
         <SectionHead
           eyebrow="How it works"
-          title="Four steps, and you have seen all of them already"
-          subtitle="No illustrations here — each step is the screen you will actually use."
+          title="You brief. It works. You approve."
+          subtitle="Four steps, and each one is a screen you will actually use."
         />
         <ol className="mt-12 grid gap-10 md:grid-cols-2 lg:grid-cols-4 lg:gap-6">
           {STEPS.map((step, i) => (
@@ -455,7 +513,7 @@ export default function Home() {
       <Section>
         <SectionHead
           eyebrow="Product tour"
-          title="A closer look at the workspace"
+          title="A closer look at your agent's workspace"
         />
         <div className="mt-10 grid gap-8 lg:grid-cols-2">
           <ProductFrame
@@ -466,7 +524,7 @@ export default function Home() {
             mobileSrc="/product/m-dashboard.webp"
             mobileWidth={860}
             mobileHeight={1720}
-            label="autosocial.ai/dashboard"
+            label="xelobot.com/dashboard"
             alt="The Dashboard: counts of total, scheduled, published and failed posts above an upcoming schedule list and recent activity"
             caption="Dashboard — what is queued, what went out, and what failed."
           />
@@ -474,17 +532,17 @@ export default function Home() {
             src="/product/planner-setup.webp"
             width={1600}
             height={960}
-            label="autosocial.ai/planner"
-            alt="The Content Planner setup step: planning period, posting frequency, platform selection and content goals, with a plan summary beside it"
-            caption="Content Planner — set the period, cadence, platforms and goals before AI proposes anything."
+            label="xelobot.com/planner"
+            alt="The Planner Agent setup step: planning period, posting frequency, platform selection and content goals, with a plan summary beside it"
+            caption="Planner Agent — set the period, cadence, platforms and goals, then let it propose the plan."
           />
           <ProductFrame
             src="/product/ai-generator-sources.webp"
             width={1600}
             height={960}
-            label="autosocial.ai/generate"
-            alt="The AI Generator input panel: a create-from source selector, tone, platform toggles, content types and an image template"
-            caption="AI Generator — start from a prompt, a URL, a document, an image, or a post you already published."
+            label="xelobot.com/generate"
+            alt="The Generator Agent input panel: a create-from source selector, tone, platform toggles, content types and an image template"
+            caption="Generator Agent — start from an instruction, a URL, a document, an image, or a post you already published."
           />
         </div>
       </Section>
@@ -492,7 +550,7 @@ export default function Home() {
       {/* ---- Why -------------------------------------------------------- */}
       <Section tone="surface">
         <SectionHead
-          eyebrow="Why AutoSocial AI"
+          eyebrow="Why Xelobot"
           title="What actually changes about your week"
         />
         <div className="mt-12 grid gap-x-10 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
@@ -510,7 +568,7 @@ export default function Home() {
       <Section>
         <SectionHead
           eyebrow="Pricing"
-          title="Start free, move up when you need more"
+          title="Start free, give it more to do later"
           subtitle="Every plan starts by creating an account."
         />
         <div className="mt-10 grid gap-5 md:grid-cols-3">

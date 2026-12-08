@@ -207,4 +207,4 @@ For local and community-driven businesses, it remains one of the most effective 
 
 Fix your Page information this week. Join three local Groups and answer questions for a month. Reply to every review. That alone will outperform most content strategies.
 
-**Want to keep every channel consistent?** [Try AutoSocial AI free](/register) — adapt one idea into Facebook, Instagram, and LinkedIn versions and schedule them all from one place. No credit card required. See the [features](/features) for how the multi-platform workflow fits together.
+**Want to keep every channel consistent?** [Try Xelobot free](/register) — adapt one idea into Facebook, Instagram, and LinkedIn versions and schedule them all from one place. No credit card required. See the [features](/features) for how the multi-platform workflow fits together.

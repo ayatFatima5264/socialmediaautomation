@@ -176,4 +176,4 @@ Write the brief once. Capture your own raw material continuously. Generate for s
 
 Do that and AI becomes what it should be — a production system that lets you publish the things you already know, consistently, without the work that used to stop you.
 
-**Want the workflow in one place?** [Start free with AutoSocial AI](/register) — store your brand context once, generate a full content plan with captions and images, and review everything before it publishes. No credit card required. See the [features page](/features) for how it works.
+**Want the workflow in one place?** [Start free with Xelobot](/register) — store your brand context once, generate a full content plan with captions and images, and review everything before it publishes. No credit card required. See the [features page](/features) for how it works.

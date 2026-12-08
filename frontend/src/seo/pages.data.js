@@ -26,12 +26,12 @@ export const AUTHOR = {
 }
 
 export const BRAND = {
-  name: 'AutoSocial AI',
-  tagline: 'AI Social Media Management Platform',
+  name: 'Xelobot',
+  tagline: 'Your AI Social Media Employee',
   defaultDescription:
-    'AutoSocial AI is an AI-powered social media platform. Generate and auto-schedule an entire 7, 15, or 30-day content plan, create images, and publish across every network — all from one dashboard.',
+    'Xelobot is an AI social media employee. Tell it what you need and its agents plan, write, design visuals, schedule and prepare posts across every network. You review and approve before anything publishes.',
   locale: 'en_US',
-  twitter: '@autosocialai',
+  twitter: '@xelobot',
   ogImage: '/og-image.png',
 }
 
@@ -42,7 +42,7 @@ export const MARKETING_PAGES = [
     path: '/',
     title: null, // Home uses the brand + tagline as its title
     description:
-      'AutoSocial AI helps businesses, agencies, and creators create content, generate AI images, schedule posts, and publish across every platform from one dashboard. Start free.',
+      'Tell Xelobot what you want and it does the work. Your AI social media employee plans content, writes posts, designs visuals and prepares your schedule across every network. Start free.',
     priority: '1.0',
     changefreq: 'weekly',
   },
@@ -50,7 +50,7 @@ export const MARKETING_PAGES = [
     path: '/features',
     title: 'Features',
     description:
-      'Explore AutoSocial AI: AI post, image, carousel, caption, and hashtag generation, brand personalization, multi-platform publishing, smart scheduling, and account management.',
+      'Meet your AI social media employee. Xelobot agents plan, write, design images and carousels, and prepare posts across every network, with your brand context and your approval at every step.',
     priority: '0.8',
     changefreq: 'monthly',
   },
@@ -58,7 +58,7 @@ export const MARKETING_PAGES = [
     path: '/pricing',
     title: 'Pricing',
     description:
-      'Simple, scalable pricing for AutoSocial AI. Start free, upgrade to Pro or Business for unlimited AI generations and images, or contact us for Enterprise.',
+      'Simple pricing for your AI social media employee. Start free, upgrade to Pro or Business for higher usage and more connected accounts, or talk to us about Enterprise.',
     priority: '0.8',
     changefreq: 'monthly',
   },
@@ -68,7 +68,7 @@ export const MARKETING_PAGES = [
     // titles past roughly 60 characters in search results.
     title: 'AI Social Media Marketing Blog',
     description:
-      'Practical, no-fluff guides on AI social media automation, content strategy, scheduling, and platform marketing — written for busy teams and small businesses.',
+      'Practical, no-fluff guides on working with AI agents for social media, content strategy, scheduling, and platform marketing — written for busy teams and small businesses.',
     priority: '0.9',
     changefreq: 'weekly',
   },
@@ -76,7 +76,7 @@ export const MARKETING_PAGES = [
     path: '/about',
     title: 'About',
     description:
-      "AutoSocial AI helps businesses, agencies, and creators stay consistently visible online. Learn about our mission, our values, and where we're headed.",
+      'Xelobot is building an AI social media employee that understands your business and does the work with you. Learn what is built, what is not, and how we build it.',
     priority: '0.5',
     changefreq: 'monthly',
   },
@@ -84,7 +84,7 @@ export const MARKETING_PAGES = [
     path: '/contact',
     title: 'Contact',
     description:
-      'Questions, feedback, or partnership ideas? Get in touch with the AutoSocial AI team — we respond within one business day.',
+      'Questions, feedback, or partnership ideas? Get in touch with the Xelobot team — we respond within one business day.',
     priority: '0.5',
     changefreq: 'monthly',
   },
@@ -92,7 +92,7 @@ export const MARKETING_PAGES = [
     path: '/privacy',
     title: 'Privacy Policy',
     description:
-      'How AutoSocial AI collects, uses, and protects your account, business profile, AI prompts, and connected social accounts.',
+      'How Xelobot collects, uses, and protects your account, business profile, agent instructions, and connected social accounts.',
     priority: '0.3',
     changefreq: 'yearly',
   },
@@ -100,7 +100,7 @@ export const MARKETING_PAGES = [
     path: '/terms',
     title: 'Terms of Service',
     description:
-      'The terms governing your use of AutoSocial AI, including acceptable use, connected accounts, AI-generated content, and account terms.',
+      'The terms governing your use of Xelobot, including acceptable use, connected accounts, AI-generated content, and account terms.',
     priority: '0.3',
     changefreq: 'yearly',
   },
@@ -108,7 +108,7 @@ export const MARKETING_PAGES = [
     path: '/cookies',
     title: 'Cookie Policy',
     description:
-      'Which cookies AutoSocial AI sets, why we set them, how advertising and analytics cookies are used, and how you can change your choices at any time.',
+      'Which cookies Xelobot sets, why we set them, how advertising and analytics cookies are used, and how you can change your choices at any time.',
     priority: '0.3',
     changefreq: 'yearly',
   },
@@ -116,7 +116,7 @@ export const MARKETING_PAGES = [
     path: '/data-deletion',
     title: 'Data Deletion',
     description:
-      'How to disconnect a social account or permanently delete your AutoSocial AI account and all of its data, what we store, and how to request deletion if you cannot sign in.',
+      'How to disconnect a social account or permanently delete your Xelobot account and all of its data, what we store, and how to request deletion if you cannot sign in.',
     priority: '0.3',
     changefreq: 'yearly',
   },
@@ -143,8 +143,8 @@ export function fullTitle(title) {
 // never to the shell's.
 export const PRIVATE_PAGE_TITLES = {
   '/dashboard': 'Dashboard',
-  '/planner': 'Content Planner',
-  '/generate': 'AI Generator',
+  '/planner': 'Planner Agent',
+  '/generate': 'Generator Agent',
   '/create': 'Create Post',
   '/scheduler': 'Scheduler',
   '/history': 'Post History',

@@ -10,7 +10,7 @@ import AddToProjectModal from '../../components/video/voice/AddToProjectModal.js
 import { formatBytes, formatDuration, relativeTime } from '../../lib/video/format.js'
 
 // ---------------------------------------------------------------------------
-// The Media Library — everything Video Studio can use, in one place.
+// The Media Library — everything Video Agent can use, in one place.
 //
 // Search, filter, preview, reuse and delete, over the same assets every studio
 // writes to: an uploaded clip, a generated voice-over, a stock photo, a
@@ -102,10 +102,10 @@ export default function MediaLibrary() {
             ? `${library.total} file${library.total === 1 ? '' : 's'} · ${formatBytes(
                 library.storageBytes,
               )} stored`
-            : 'Everything Video Studio can use.'
+            : 'Everything Video Agent can use.'
         }
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
         actions={
           <>
             <input

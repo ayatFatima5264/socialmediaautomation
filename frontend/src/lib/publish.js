@@ -1,20 +1,13 @@
-// Interpret a Post (PostRead) returned by the publish endpoint.
-//
-// The backend returns the post object even when publishing did NOT really
-// succeed on the platform:
-//   * status === 'failed' → the platform rejected it; `error` explains why.
-//   * external_id like 'sim_<platform>_...' → no real adapter/connected account,
-//     so it was published by the SimulatedPublisher (not on the real network).
-// Anything else is a genuine, real publish.
+// Interpret a Post returned by the publish endpoint. A simulated adapter is
+// never a successful social publication: no platform received the post.
 
 export function isSimulated(post) {
   return (
-    typeof post?.external_id === 'string' && post.external_id.startsWith('sim_')
+    post?.status === 'simulated' ||
+    (typeof post?.external_id === 'string' && post.external_id.startsWith('sim_'))
   )
 }
 
-// Returns { ok, simulated, message } describing what actually happened, so the
-// UI can stop claiming "(simulated)" unconditionally.
 export function publishOutcome(post, platformLabel = 'the platform') {
   if (!post || post.status === 'failed') {
     return {
@@ -25,9 +18,9 @@ export function publishOutcome(post, platformLabel = 'the platform') {
   }
   if (isSimulated(post)) {
     return {
-      ok: true,
+      ok: false,
       simulated: true,
-      message: `Published to ${platformLabel} (simulated — connect a real ${platformLabel} account to post for real)`,
+      message: `Simulation only. No ${platformLabel} account received this post.`,
     }
   }
   return { ok: true, simulated: false, message: `Published to ${platformLabel}` }

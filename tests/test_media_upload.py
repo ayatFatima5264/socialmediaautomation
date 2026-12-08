@@ -177,6 +177,7 @@ def test_uploaded_image_can_be_published_as_a_pin(client, monkeypatch):
             account_id="tester",
             username="tester",
             status="connected",
+            scopes="boards:read boards:write pins:read pins:write",
             connected_at=utcnow(),
             page_id="board-1",
         )

@@ -34,7 +34,7 @@ Buy for your actual bottleneck. A brilliant caption generator does nothing for s
 
 **The honest trade-off:** all-in-one tools are rarely the single best product in any individual category. A dedicated design tool will always out-design them; a dedicated analytics platform will always out-report them. What they win on is that everything is connected, which in practice matters more than any individual feature being best in class.
 
-[AutoSocial AI](/) sits in this category — describe your business once, generate a 7, 15, or 30-day plan with captions and images, review the queue, publish across networks. You can see the specifics on the [features page](/features).
+[Xelobot](/) sits in this category — describe your business once, generate a 7, 15, or 30-day plan with captions and images, review the queue, publish across networks. You can see the specifics on the [features page](/features).
 
 ## Category 2: AI Writing and Copy Assistants
 
@@ -167,4 +167,4 @@ Skip the twenty-five-product comparison. Do this instead:
 
 The best AI stack is the one you actually use every week, not the one with the longest feature list.
 
-**Want to test an all-in-one workflow?** [Try AutoSocial AI free](/register) — plan, generate, schedule, and publish from one place, with a review step before anything goes live. No credit card required. Compare plans on the [pricing page](/pricing), or [contact us](/contact) if you want help working out whether it fits your stack.
+**Want to test an all-in-one workflow?** [Try Xelobot free](/register) — plan, generate, schedule, and publish from one place, with a review step before anything goes live. No credit card required. Compare plans on the [pricing page](/pricing), or [contact us](/contact) if you want help working out whether it fits your stack.

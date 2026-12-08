@@ -245,7 +245,7 @@ def normalize_license(value: str | None) -> str | None:
 
 # Same identification header the image search sends. Openverse asks API clients
 # to say who they are, and an anonymous client gets a lower rate limit.
-_HEADERS = {"User-Agent": "AutoSocialAI/1.0 (+https://autosocial.ai)"}
+_HEADERS = {"User-Agent": "XelobotAI/1.0 (+https://xelobot.com)"}
 
 # A search should not hang a page. Openverse is usually fast; when it is not,
 # the library falls back to what is already cached, which is a working screen
@@ -830,7 +830,7 @@ async def fetch_audio(url: str) -> tuple[bytes, str]:
         async with httpx.AsyncClient(
             timeout=FETCH_TIMEOUT,
             follow_redirects=True,
-            headers={"User-Agent": "AutoSocialAI/1.0 (+https://autosocial.ai)"},
+            headers={"User-Agent": "XelobotAI/1.0 (+https://xelobot.com)"},
         ) as client:
             async with client.stream("GET", url) as response:
                 response.raise_for_status()

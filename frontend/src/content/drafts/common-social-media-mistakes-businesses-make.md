@@ -163,4 +163,4 @@ None of these mistakes require a bigger budget to fix. They require choosing a s
 
 Pick the two from this list that stung most, fix them this month, and run the self-audit again in ninety days. That is usually enough to change the trajectory of an account that has been stuck.
 
-**Want to fix the consistency problem first?** [Start free with AutoSocial AI](/register) — plan, generate, and schedule a month of content in one session, with a review step before anything publishes. No credit card required. Browse the [features](/features) or [get in touch](/contact) if you would like help auditing your current approach.
+**Want to fix the consistency problem first?** [Start free with Xelobot](/register) — plan, generate, and schedule a month of content in one session, with a review step before anything publishes. No credit card required. Browse the [features](/features) or [get in touch](/contact) if you would like help auditing your current approach.

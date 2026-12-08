@@ -69,7 +69,7 @@ export default function Projects() {
               : `${total} ${total === 1 ? 'project' : 'projects'}`
         }
         back="/video"
-        backLabel="Back to Video Studio"
+        backLabel="Back to Video Agent"
         actions={
           <Link to="/video/create" className="btn btn-primary">
             <VideoIcon name="plus" className="h-4 w-4" />

@@ -72,13 +72,18 @@ export default function VideoStudio() {
   return (
     <div className="mx-auto w-full max-w-6xl">
       <VideoPageHeader
-        title="Video Studio"
-        subtitle="Create, edit, repurpose and publish videos for all your social platforms."
+        title="Video Agent"
+        subtitle="Tell it the video you want. It scripts, storyboards, edits and publishes for your social platforms."
         actions={
-          <Link to="/video/create" className="btn btn-primary">
-            <VideoIcon name="plus" className="h-4 w-4" />
-            New project
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/video/ai" className="btn btn-primary">
+              <VideoIcon name="sparkle" className="h-4 w-4" />
+              Tell the Video Agent
+            </Link>
+            <Link to="/video/create" className="btn btn-secondary">
+              Other starting options
+            </Link>
+          </div>
         }
       />
 

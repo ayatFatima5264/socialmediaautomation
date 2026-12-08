@@ -1,9 +1,9 @@
-// Tiny fetch wrapper around the FastAPI backend.
+﻿// Tiny fetch wrapper around the FastAPI backend.
 //
 // Base URL resolution:
-//   • Dev  — VITE_API_URL is unset, so API_BASE is "" and calls hit relative
+//   â€¢ Dev  â€” VITE_API_URL is unset, so API_BASE is "" and calls hit relative
 //     paths like /auth and /api, which the Vite dev server proxies to :8000.
-//   • Prod — set VITE_API_URL to the backend's public origin (e.g.
+//   â€¢ Prod â€” set VITE_API_URL to the backend's public origin (e.g.
 //     https://api.yourdomain.com) at build time; calls become absolute and go
 //     straight to the backend. No trailing slash (it's stripped either way).
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
@@ -44,7 +44,7 @@ function extractDetail(data, fallback) {
 
 /**
  * `signal` aborts the request. `fetch` has no timeout of its own, so a caller
- * that needs a bound — a generation, an upload — supplies an AbortSignal and
+ * that needs a bound â€” a generation, an upload â€” supplies an AbortSignal and
  * this passes it straight through (BUG-10).
  *
  * A fetch rejected by an abort surfaces as the browser's `AbortError`; it is
@@ -79,7 +79,7 @@ async function request(path, { method = 'GET', body, form, formData, auth = true
     // API server" would tell the user to check their connection when they were
     // the one who pressed Cancel.
     if (err?.name === 'AbortError') throw err
-    throw new ApiError('Network error — could not reach the API server.', 0, null)
+    throw new ApiError('Network error â€” could not reach the API server.', 0, null)
   }
 
   if (res.status === 204) return null
@@ -116,7 +116,7 @@ async function requestBlob(path, { method = 'GET', body, headers = {} } = {}) {
   try {
     res = await fetch(`${API_BASE}${path}`, opts)
   } catch {
-    throw new ApiError('Network error — could not reach the API server.', 0, null)
+    throw new ApiError('Network error â€” could not reach the API server.', 0, null)
   }
 
   if (!res.ok) {
@@ -132,14 +132,14 @@ async function requestBlob(path, { method = 'GET', body, headers = {} } = {}) {
 
 // A multipart POST that reports how much of the file has actually gone up.
 //
-// `fetch` cannot do this — it has no upload-progress event — and for a video
+// `fetch` cannot do this â€” it has no upload-progress event â€” and for a video
 // upload that matters: the difference between "43% uploaded" and a spinner is
 // the difference between waiting and wondering whether it has hung. XHR is the
 // only API in the browser that reports it, so this one call site uses XHR and
 // everything else stays on `fetch`.
 //
 // `onUploaded` fires when the last byte has been sent, which is the real
-// boundary between "uploading" and "the server is working on it" — the two
+// boundary between "uploading" and "the server is working on it" â€” the two
 // phases a caller wants to show separately.
 function requestUpload(path, formData, { onProgress, onUploaded } = {}) {
   return new Promise((resolve, reject) => {
@@ -173,7 +173,7 @@ function requestUpload(path, formData, { onProgress, onUploaded } = {}) {
       reject(new ApiError(extractDetail(data, xhr.statusText || 'Upload failed.'), xhr.status, data))
     }
     xhr.onerror = () =>
-      reject(new ApiError('Network error — could not reach the API server.', 0, null))
+      reject(new ApiError('Network error â€” could not reach the API server.', 0, null))
     xhr.onabort = () => reject(new ApiError('The upload was cancelled.', 0, null))
 
     xhr.send(formData)
@@ -186,9 +186,10 @@ export const api = {
   login: (email, password) =>
     request('/auth/login', { method: 'POST', form: { username: email, password }, auth: false }),
   me: () => request('/auth/me'),
+  features: () => request('/api/features'),
   updateMe: (body) => request('/auth/me', { method: 'PATCH', body }),
   // Permanently deletes the signed-in account. The backend takes the user from
-  // the bearer token — no id is sent — and re-checks the typed confirmation.
+  // the bearer token â€” no id is sent â€” and re-checks the typed confirmation.
   deleteAccount: (confirmation) =>
     request('/auth/me', { method: 'DELETE', body: { confirmation } }),
   forgotPassword: (email) =>
@@ -232,11 +233,22 @@ export const api = {
 
   // posts
   listPosts: (status) => request(`/api/posts${status ? `?status=${status}` : ''}`),
+  dashboardOverview: (days = 30) => request(`/api/dashboard/overview?days=${days}`),
+  analyticsOverview: (days = 30, top = 5) => request(`/api/analytics/overview?days=${days}&top=${top}`),
+  analyticsStatus: () => request('/api/analytics/status'),
+  syncAnalytics: (days, force = false) => request(`/api/analytics/sync?force=${force}${days ? `&days=${days}` : ''}`, { method: 'POST' }),
+  billingPlans: () => request('/api/billing/plans'),
+  billingSubscription: () => request('/api/billing/subscription'),
+  billingUsage: (period) => request(`/api/billing/usage${period ? `?period=${encodeURIComponent(period)}` : ''}`),
+  billingEvents: (limit = 50) => request(`/api/billing/events?limit=${limit}`),
+  billingCheckout: (plan_id) => request('/api/billing/checkout', { method: 'POST', body: { plan_id } }),
+  billingPortal: () => request('/api/billing/portal', { method: 'POST', body: {} }),
+  cancelBilling: (resume = false) => request('/api/billing/cancel', { method: 'POST', body: { resume } }),
   getPost: (id) => request(`/api/posts/${id}`),
   createPost: (body) => request('/api/posts', { method: 'POST', body }),
   updatePost: (id, body) => request(`/api/posts/${id}`, { method: 'PATCH', body }),
   deletePost: (id) => request(`/api/posts/${id}`, { method: 'DELETE' }),
-  publishPost: (id) => request(`/api/posts/${id}/publish`, { method: 'POST' }),
+  publishPost: (id, { confirmUncertain = false } = {}) => request(`/api/posts/${id}/publish${confirmUncertain ? '?confirm_uncertain=true' : ''}`, { method: 'POST' }),
   cancelPost: (id) => request(`/api/posts/${id}/cancel`, { method: 'POST' }),
 
   // connected social accounts (Social Accounts module)
@@ -249,19 +261,19 @@ export const api = {
   refreshAccount: (platform) =>
     request(`/api/social/${platform}/refresh`, { method: 'POST' }),
   // Upload an image and get back a public URL. Needed because platforms fetch
-  // the image from a URL themselves — a local file preview can't be published.
+  // the image from a URL themselves â€” a local file preview can't be published.
   uploadMedia: (file) => {
     const fd = new FormData()
     fd.append('file', file)
     return request('/api/media', { method: 'POST', formData: fd })
   },
 
-  // Pinterest boards — every Pin must be saved to a board, so the composer and
+  // Pinterest boards â€” every Pin must be saved to a board, so the composer and
   // the account card both read this list. Always fetched live, so calling it
   // again is exactly what "refresh boards" does.
   pinterestBoards: () => request('/api/social/pinterest/boards'),
   // Boards don't cross Pinterest environments, so an account with boards in
-  // production starts with none in Sandbox — and every Pin needs one.
+  // production starts with none in Sandbox â€” and every Pin needs one.
   createPinterestBoard: (name, privacy = 'PUBLIC') =>
     request('/api/social/pinterest/boards', {
       method: 'POST',
@@ -297,6 +309,14 @@ export const api = {
   quickGenerate: () => request('/api/planner/quick-generate', { method: 'POST' }),
   listPlans: () => request('/api/planner'),
   getPlan: (id) => request(`/api/planner/${id}`),
+  listAutopilotAutomations: () => request('/api/autopilot/automations'),
+  getAutopilotAutomation: (id) => request(`/api/autopilot/automations/${id}`),
+  updateAutopilotAutomation: (id, body) => request(`/api/autopilot/automations/${id}`, { method: 'PATCH', body }),
+  activateAutopilotAutomation: (id, body = {}) => request(`/api/autopilot/automations/${id}/activate`, { method: 'POST', body }),
+  pauseAutopilotAutomation: (id) => request(`/api/autopilot/automations/${id}/pause`, { method: 'POST' }),
+  resumeAutopilotAutomation: (id) => request(`/api/autopilot/automations/${id}/resume`, { method: 'POST' }),
+  stopAutopilotAutomation: (id) => request(`/api/autopilot/automations/${id}/stop`, { method: 'POST' }),
+  reviewAutopilotRun: (automationId, runId, approve) => request(`/api/autopilot/automations/${automationId}/runs/${runId}/review`, { method: 'POST', body: { approve } }),
   // Plan-level template / size / image-style defaults, applied to every post
   // that has not overridden them.
   updatePlanImageDefaults: (id, imageDefaults) =>
@@ -328,7 +348,7 @@ export const api = {
 
   // ---- AI Ads Studio ------------------------------------------------------
   // Text generation runs on the configured AI provider (groq). `adVideoPlan`
-  // returns a shot plan, NOT a rendered video — its `renderable` flag is false
+  // returns a shot plan, NOT a rendered video â€” its `renderable` flag is false
   // until a video provider exists, and callers must respect that.
   // The generation endpoints take a second `options` argument carrying the
   // caller's AbortSignal, so `useAdGeneration` can cancel or time one out
@@ -343,9 +363,9 @@ export const api = {
   adVideoPlan: (body, opts) =>
     request('/api/ads/video-plan', { method: 'POST', body, ...opts }),
 
-  // Campaigns are the user's own data — these require a token, unlike the
+  // Campaigns are the user's own data â€” these require a token, unlike the
   // generation endpoints above, which treat the user as optional.
-  // Search, filter and sort happen in SQL — the query string carries them
+  // Search, filter and sort happen in SQL â€” the query string carries them
   // rather than the client filtering a full download it would outgrow.
   listCampaigns: (params = {}) => {
     const qs = new URLSearchParams()
@@ -380,11 +400,11 @@ export const api = {
   listRecentAssets: (limit = 12) => request(`/api/ads/assets?limit=${limit}`),
 
   // ---- Video Studio -------------------------------------------------------
-  // What this deployment can actually do — presets, limits, whether storage is
+  // What this deployment can actually do â€” presets, limits, whether storage is
   // persistent, whether ffmpeg is present. The UI reads this rather than
   // assuming, so a tool is never offered on a deployment that cannot run it.
   videoCapabilities: () => request('/api/video/capabilities'),
-  // Returns { templates, categories } — one request, so the tab row and the
+  // Returns { templates, categories } â€” one request, so the tab row and the
   // grid cannot be rendered from two different snapshots of the library.
   videoTemplates: (params = {}) => {
     const qs = new URLSearchParams()
@@ -395,7 +415,7 @@ export const api = {
     const suffix = qs.toString()
     return request(`/api/video/templates${suffix ? `?${suffix}` : ''}`)
   },
-  // One template with its scene skeleton and caption style — what "Preview"
+  // One template with its scene skeleton and caption style â€” what "Preview"
   // shows, because that is what the choice actually turns on.
   videoTemplate: (key) => request(`/api/video/templates/${key}`),
   saveVideoTemplate: (body) =>
@@ -403,7 +423,7 @@ export const api = {
   deleteVideoTemplate: (key) =>
     request(`/api/video/templates/${key}`, { method: 'DELETE' }),
 
-  // Search, filter and paging happen in SQL — the query string carries them
+  // Search, filter and paging happen in SQL â€” the query string carries them
   // rather than the client filtering a full download it would outgrow.
   listVideoProjects: (params = {}) => {
     const qs = new URLSearchParams()
@@ -434,7 +454,7 @@ export const api = {
   // Works with no project: nothing here takes a project id except `attach`,
   // which is the explicit "Add to Project" action.
   voiceCatalogue: () => request('/api/video/voice/catalogue'),
-  // Speaks the first ~240 characters and stores NOTHING — the audio comes back
+  // Speaks the first ~240 characters and stores NOTHING â€” the audio comes back
   // base64 in the JSON. A preview the user rejects must not leave a file in
   // their library.
   previewVoice: (body) => request('/api/video/voice/preview', { method: 'POST', body }),
@@ -448,7 +468,7 @@ export const api = {
   },
   // Splits a script into the paragraph blocks that can be regenerated one at a
   // time. Server-side so the studio and the backend agree on where a section
-  // starts — two implementations of "what is a paragraph" would put takes out
+  // starts â€” two implementations of "what is a paragraph" would put takes out
   // of step with the text they came from.
   voiceSegments: (text) =>
     request('/api/video/voice/segments', { method: 'POST', body: { text } }),
@@ -459,7 +479,7 @@ export const api = {
   deleteVoiceTake: (assetId) =>
     request(`/api/video/voice/${assetId}`, { method: 'DELETE' }),
   // Returns a Blob, not JSON. The download route needs the bearer token, so a
-  // plain <a href> cannot fetch it — the caller turns this into an object URL
+  // plain <a href> cannot fetch it â€” the caller turns this into an object URL
   // and clicks it. See `downloadBlob` in lib/video/download.js.
   downloadVoiceTake: (assetId, format = 'mp3') =>
     requestBlob(`/api/video/voice/${assetId}/download?format=${format}`),
@@ -468,7 +488,7 @@ export const api = {
   // Independent of projects: only `attachSubtitles` takes a project id.
   //
   // Every edit sends the whole track and gets the whole track back. That is
-  // deliberate — a split or a merge renumbers every cue after it, so a per-cue
+  // deliberate â€” a split or a merge renumbers every cue after it, so a per-cue
   // patch API would be describing a track the client no longer has.
   subtitleStyles: () => request('/api/video/subtitles/styles'),
   subtitleFormats: () => request('/api/video/subtitles/formats'),
@@ -543,7 +563,7 @@ export const api = {
     const suffix = qs.toString()
     return request(`/api/video/subtitles/files${suffix ? `?${suffix}` : ''}`)
   },
-  // Returns a Blob — the download route needs the bearer token, so a plain
+  // Returns a Blob â€” the download route needs the bearer token, so a plain
   // <a href> cannot fetch it.
   downloadSubtitleFile: (assetId, format = 'srt') =>
     requestBlob(`/api/video/subtitles/files/${assetId}/download?format=${format}`),
@@ -567,7 +587,7 @@ export const api = {
     request(`/api/video/assets/${id}`, { method: 'DELETE' }),
 
   // ---- Export, formats and publishing -------------------------------------
-  // The manifest is cheap metadata — it says what is downloadable and, when
+  // The manifest is cheap metadata â€” it says what is downloadable and, when
   // something is not, the next action to take. Files are only produced when
   // one is actually asked for.
   exportManifest: (projectId) =>
@@ -581,7 +601,7 @@ export const api = {
   convertProject: (projectId, body) =>
     request(`/api/video/projects/${projectId}/convert`, { method: 'POST', body }),
 
-  // Publishing *prepares* — it creates a draft post and returns where to
+  // Publishing *prepares* â€” it creates a draft post and returns where to
   // review it. Nothing here reaches a platform.
   publishTargets: (projectId) =>
     request(`/api/video/projects/${projectId}/publish/targets`),
@@ -595,7 +615,7 @@ export const api = {
   thumbnailOptions: () => request('/api/video/thumbnails/options'),
   thumbnailDesign: (body) =>
     request('/api/video/thumbnails/design', { method: 'POST', body }),
-  // Generates a picture and stores it as a real asset, then returns it — the
+  // Generates a picture and stores it as a real asset, then returns it â€” the
   // studio sets it as the background, which keeps every other control the user
   // has already set.
   generateThumbnailBackground: (prompt, format = 'youtube') =>
@@ -717,7 +737,7 @@ export const api = {
   // client that computed its own result would be a second rule engine, and the
   // two would disagree the first time either changed.
   getTimeline: (projectId) => request(`/api/video/projects/${projectId}/timeline`),
-  // Full replacement — autosave, undo and redo. Undo is a document swap rather
+  // Full replacement â€” autosave, undo and redo. Undo is a document swap rather
   // than an inverse operation: a stack of documents cannot drift.
   saveTimeline: (projectId, body) =>
     request(`/api/video/projects/${projectId}/timeline`, { method: 'PUT', body }),
@@ -732,7 +752,7 @@ export const api = {
   getRender: (renderId) => request(`/api/video/renders/${renderId}`),
   cancelRender: (renderId) =>
     request(`/api/video/renders/${renderId}/cancel`, { method: 'POST' }),
-  // A new attempt, not a reopened one — it snapshots the timeline as it is
+  // A new attempt, not a reopened one â€” it snapshots the timeline as it is
   // now, which is what makes "fix the missing clip, then retry" work.
   retryRender: (renderId) =>
     request(`/api/video/renders/${renderId}/retry`, { method: 'POST' }),
@@ -746,7 +766,7 @@ export const api = {
 
   // ---- Media Library ------------------------------------------------------
   // The library screen and every picker dialog go through these. `filter` is a
-  // tab key ("images", "videos"), not a storage kind — the mapping is the
+  // tab key ("images", "videos"), not a storage kind â€” the mapping is the
   // server's, so regrouping the tabs does not need a frontend release.
   mediaLibrary: (params = {}) => {
     const qs = new URLSearchParams()
@@ -760,7 +780,7 @@ export const api = {
     const suffix = qs.toString()
     return request(`/api/video/media${suffix ? `?${suffix}` : ''}`)
   },
-  // Multipart, so `formData` — the browser sets the boundary itself.
+  // Multipart, so `formData` â€” the browser sets the boundary itself.
   // De-duplicated server-side: the same file twice returns the first row.
   //
   // Named apart from the composer's `uploadMedia` deliberately: that one puts
@@ -770,7 +790,7 @@ export const api = {
   // uploads to the other's endpoint.
   // `kind` is omitted unless a caller names one. The server infers it from the
   // file's media type, and this client used to default it to the literal string
-  // 'upload' — which put every photo and every clip a user dropped into the
+  // 'upload' â€” which put every photo and every clip a user dropped into the
   // library into the same bucket as an MP3, so they showed up under neither
   // Images nor Videos and appeared under Audio instead. Callers that do know
   // (Voice Studio, Music Studio, a picker placing a clip) still pass it.
@@ -840,7 +860,7 @@ export const api = {
     }
     return request('/api/video/music/upload', { method: 'POST', formData: fd })
   },
-  // 403 when the track's licence does not allow commercial use — the rule is
+  // 403 when the track's licence does not allow commercial use â€” the rule is
   // the server's, and the UI reports what it says rather than deciding.
   addMusicToProject: (trackId, body) =>
     request(`/api/video/music/${trackId}/add`, { method: 'POST', body }),
@@ -848,6 +868,14 @@ export const api = {
     request(`/api/video/music/${id}`, { method: 'DELETE' }),
   projectMusicCredits: (projectId) =>
     request(`/api/video/music/credits/${projectId}`),
+
+  // ---- Agent foundation ---------------------------------------------------
+  createAgentSession: (body) => request('/api/agent/sessions', { method: 'POST', body }),
+  getAgentSession: (id) => request(`/api/agent/sessions/${id}`),
+  sendAgentMessage: (id, body) => request(`/api/agent/sessions/${id}/messages`, { method: 'POST', body }),
+  confirmAgentAction: (id, body) => request(`/api/agent/sessions/${id}/confirm`, { method: 'POST', body }),
+  cancelAgentAction: (id, actionId, body = {}) => request(`/api/agent/sessions/${id}/actions/${actionId}/cancel`, { method: 'POST', body }),
+  listAgentActions: (id, status) => request(`/api/agent/sessions/${id}/actions${status ? `?status=${encodeURIComponent(status)}` : ''}`),
 
   // business profile + onboarding
   getBusinessProfile: () => request('/api/business-profile'),

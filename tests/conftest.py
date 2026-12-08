@@ -28,11 +28,37 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 import app.models  # noqa: F401  (registers every model on Base.metadata)
+from app.config import settings
 from app.database import Base, get_db
 from app.main import app
 from app.services.storage import reset_storage_cache
 
 PASSWORD = "correct-horse-battery"
+
+
+@pytest.fixture(autouse=True)
+def enable_feature_gates(monkeypatch):
+    """Keep the existing suites exercising the code they were written for.
+
+    Feature gates default to off in production. Tests explicitly about gating
+    override these values; every other test gets the pre-gate behavior. The
+    ``"*"`` sentinel and generous caps are test-only.
+    """
+    for feature in (
+        "agent",
+        "analytics",
+        "autopilot",
+        "planner",
+        "video_ai",
+        "generator",
+        "ads",
+        "billing",
+    ):
+        monkeypatch.setattr(settings, f"{feature}_enabled", True)
+    monkeypatch.setattr(settings, "feature_allowed_user_ids", "*")
+    monkeypatch.setattr(settings, "agent_allowed_tools", "*")
+    monkeypatch.setattr(settings, "autopilot_max_auto_publish_per_run", 100)
+    monkeypatch.setattr(settings, "autopilot_max_auto_publish_per_day", 100)
 
 # A 44-byte silent WAV — real enough for ffmpeg to probe, small enough to
 # inline. Same bytes `test_video_foundation.py` uses.

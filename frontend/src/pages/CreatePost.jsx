@@ -365,7 +365,7 @@ export default function CreatePost() {
         toast.success('Content updated')
       }
     } catch (err) {
-      toast.error(err.message || 'AI assist failed')
+      toast.error(err.message || 'Xelobot could not complete that edit')
     } finally {
       setAssistBusy(false)
     }
@@ -577,9 +577,9 @@ export default function CreatePost() {
     <div className="split-shell -mt-1 gap-3 md:-mt-3 lg:h-[calc(100%+0.75rem)] lg:gap-4">
       <h1 className="flex shrink-0 items-center gap-2 text-lg font-bold">
         Create Post
-        <HelpTip label="About Create Post">
-          Write your own content, add media, and publish across platforms.
-        </HelpTip>
+      <HelpTip label="About Create Post">
+        Write it yourself, or ask Xelobot to draft, rewrite or tighten it — then preview and publish.
+      </HelpTip>
       </h1>
 
       <div className="split-grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
@@ -784,7 +784,7 @@ export default function CreatePost() {
           {/* Content */}
           <section className="card p-5">
             <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Post content</h2>
+              <h2 className="text-sm font-semibold">Caption</h2>
               <div className="flex items-center gap-2">
                 {assistUndo != null && (
                   <button
@@ -835,7 +835,7 @@ export default function CreatePost() {
               className="input min-h-40 resize-y"
               value={content}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="What's on your mind?"
+              placeholder="Write your caption, or ask Xelobot to draft it."
             />
           </section>
 
@@ -1134,7 +1134,7 @@ function AssistMenu({ busy, onRun }) {
         onClick={() => setOpen((o) => !o)}
         className="btn btn-ghost btn-sm"
       >
-        {busy ? '✨ Working…' : '✨ AI Assist'}
+        {busy ? '✨ Working…' : '✨ Ask Xelobot'}
       </button>
       {open && (
         <>
@@ -1337,7 +1337,7 @@ function SuccessScreen({ result, onAnother, onScheduled, onDashboard }) {
   return (
     <div className="grid min-h-[60vh] place-items-center">
       <div className="card max-w-md p-8 text-center">
-        <div className="mx-auto mb-4 grid h-20 w-20 place-items-center rounded-full bg-emerald-500/15 text-4xl">
+        <div className="mx-auto mb-4 grid h-20 w-20 place-items-center rounded-full bg-sky-500/15 text-4xl">
           ✅
         </div>
         <h2 className="text-xl font-bold">

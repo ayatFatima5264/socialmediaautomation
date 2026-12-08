@@ -555,7 +555,7 @@ async def test_a_failed_refresh_asks_the_user_to_reconnect(session_factory, fake
 async def test_api_errors_become_safe_user_messages(
     session_factory, fake_threads, status, payload, expected
 ):
-    fake_threads({("POST", f"{USER}/threads"): (status, payload)})
+    fake = fake_threads({("POST", f"{USER}/threads"): (status, payload)})
     account = _connect_threads(session_factory, 1)
     db = session_factory()
     result = await ThreadsPublisher(db.merge(account), db).publish(
@@ -567,6 +567,7 @@ async def test_api_errors_become_safe_user_messages(
     assert expected in result.error.lower() or expected in result.error
     # A failure message must never carry the credential that produced it.
     assert "th-long-lived-token" not in result.error
+    assert len([call for call in fake.calls if call[1] == f"{USER}/threads"]) == 1
 
 
 # ---------------------------------------------------------------------------

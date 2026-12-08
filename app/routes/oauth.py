@@ -176,7 +176,7 @@ async def meta_delete(request: Request, db: Session = Depends(get_db)) -> JSONRe
     job.
 
     Note this deletes the *social connections*, which is all Meta's request is
-    about. Deleting the whole AutoSocial account is a separate, user-initiated
+    about. Deleting the whole Xelobot account is a separate, user-initiated
     action (DELETE /auth/me), because a Meta user id does not authorize erasing
     data belonging to other platforms.
     """
@@ -211,7 +211,7 @@ def meta_delete_status(code: str = Query(default="")) -> JSONResponse:
             "status": "completed",
             "detail": (
                 "Any Facebook, Instagram or Threads connection for this account "
-                "has been deleted from AutoSocial AI, including its stored "
+                "has been deleted from Xelobot, including its stored "
                 "access token."
             ),
         }

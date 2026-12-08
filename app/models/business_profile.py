@@ -50,7 +50,7 @@ class BusinessProfile(Base):
     # because the API runs on an ephemeral disk where uploaded files would not
     # survive a redeploy. Logos are small, and there is at most one per user.
     logo_url: Mapped[str | None] = mapped_column(Text, default=None)
-    # Ordered hex strings, most important first: ["#1f8a5b", "#6ee7b7"].
+    # Ordered hex strings, most important first: ["#6C3BFF", "#B9C2F5"].
     brand_colors: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     phone: Mapped[str | None] = mapped_column(String(40), default=None)
     email: Mapped[str | None] = mapped_column(String(255), default=None)

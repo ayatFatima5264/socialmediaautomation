@@ -4,7 +4,8 @@ const DOT = {
   draft: 'bg-muted',
   scheduled: 'bg-amber-400',
   publishing: 'bg-sky-400',
-  published: 'bg-emerald-400',
+  published: 'bg-sky-400',
+  simulated: 'bg-violet-500',
   failed: 'bg-rose-400',
 }
 

@@ -58,6 +58,42 @@ export default function useAIVideo() {
     setError(null)
   }, [])
 
+  const adoptProject = useCallback(async (projectId) => {
+    setBusy(true)
+    setError(null)
+    try {
+      const [projectData, board] = await Promise.all([
+        api.getVideoProject(projectId),
+        api.getStoryboard(projectId),
+      ])
+      setProject(projectData)
+      setScript(projectData.script || board.script || null)
+      setScenes(board.scenes || [])
+      setSummary(board.summary || null)
+      setBuilt(Boolean(projectData.timeline?.tracks?.length))
+      return { project: projectData, script: projectData.script || board.script || null, scenes: board.scenes || [] }
+    } catch (err) {
+      setError(err?.message || 'The new video project could not be loaded.')
+      return null
+    } finally {
+      setBusy(false)
+    }
+  }, [])
+
+  const refreshStoryboard = useCallback(async () => {
+    if (!project) return null
+    try {
+      const board = await api.getStoryboard(project.id)
+      setScenes(board.scenes || [])
+      setSummary(board.summary || null)
+      setBuilt(false)
+      return board
+    } catch (err) {
+      setError(err?.message || 'The storyboard could not be refreshed.')
+      return null
+    }
+  }, [project])
+
   // ---- Stage 1-2: the project, its script and its storyboard -------------
 
   const start = useCallback(
@@ -335,6 +371,8 @@ export default function useAIVideo() {
     built,
 
     start,
+    adoptProject,
+    refreshStoryboard,
     saveScript,
     regenerateScript,
     rebuildScenes,

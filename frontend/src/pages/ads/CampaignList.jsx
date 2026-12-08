@@ -86,7 +86,7 @@ export default function CampaignList() {
       <AdsPageHeader
         title="Campaigns"
         description="Every campaign on this account, with everything it has produced."
-        backLabel="AI Ads Studio"
+        backLabel="Ads Agent"
         actions={
           <Link to={CAMPAIGN_NEW_PATH} className="btn btn-primary">
             ✦ New Campaign

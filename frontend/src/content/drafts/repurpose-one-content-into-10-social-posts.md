@@ -193,4 +193,4 @@ Repurposing is not a shortcut. It is the recognition that you already did the ha
 
 Pick your best piece from the last six months. Run it through the ten formats. Space the results across a month. You will have a fortnight of specific, on-brand content that took an afternoon — and it will outperform generic content written from scratch, because the substance was yours to begin with.
 
-**Want to run this automatically?** [Try AutoSocial AI free](/register) — paste an existing article and generate platform-ready posts with captions and images, then schedule the whole set across your calendar. No credit card required. Explore the [features](/features) or read more guides on the [blog](/blog).
+**Want to run this automatically?** [Try Xelobot free](/register) — paste an existing article and generate platform-ready posts with captions and images, then schedule the whole set across your calendar. No credit card required. Explore the [features](/features) or read more guides on the [blog](/blog).

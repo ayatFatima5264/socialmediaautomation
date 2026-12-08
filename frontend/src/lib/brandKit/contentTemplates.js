@@ -678,7 +678,7 @@ export function previewFor(templateId) {
   return {
     style: p.style || 'Modern',
     badge: p.badge || null,
-    palette: p.palette || ['#1f8a5b', '#0b3d2e'],
+    palette: p.palette || ['#6c3bff', '#0b1024'],
     copy: { ...PREVIEW_SAMPLE, ...(p.copy || {}) },
   }
 }

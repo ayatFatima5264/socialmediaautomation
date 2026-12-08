@@ -43,7 +43,7 @@ export default function AdsWorkspace({
       <AdsPageHeader
         title={title}
         description={description}
-        backLabel={campaign ? campaign.name : 'AI Ads Studio'}
+        backLabel={campaign ? campaign.name : 'Ads Agent'}
         backTo={campaign ? campaignPath(campaign.id) : undefined}
       />
 

@@ -169,7 +169,7 @@ export default function BannerGenerator() {
   // row is never an empty box. A user with no Brand Kit sees the palette the
   // rest of the app uses, which is the truth rather than a placeholder.
   const brandColors = (brandKit?.brand_colors || []).filter(Boolean)
-  const palette = brandColors.length ? brandColors : ['#1F8A5B']
+  const palette = brandColors.length ? brandColors : ['#6C3BFF']
 
   async function generate() {
     // The brief IS the subject inside a campaign. Outside one there is nothing
