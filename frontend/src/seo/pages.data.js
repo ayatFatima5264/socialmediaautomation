@@ -32,7 +32,7 @@ export const BRAND = {
     'Xelobot is an AI social media employee. Tell it what you need and its agents plan, write, design visuals, schedule and prepare posts across every network. You review and approve before anything publishes.',
   locale: 'en_US',
   twitter: '@xelobot',
-  ogImage: '/og-image.png',
+  ogImage: '/xelobot-og.png',
 }
 
 // Every indexable marketing route. `title` is the page title WITHOUT the brand

@@ -133,8 +133,14 @@ system and contexts, and nothing else.
 
 ## Assets & SEO files
 
-- `public/favicon.svg` — vector favicon.
-- `public/og-image.png` — 1200×630 social-share image.
+- `public/xelobot-logo.png` — approved Xelobot lockup, used everywhere the
+  logo appears. The name is versioned so cached old `/logo.png` assets cannot
+  keep serving a stale mark.
+- `public/xelobot-icon-512.png`, `public/xelobot-icon-192.png` — square
+  favicons cropped from the approved mark. `favicon.png` and `favicon-192.png`
+  are legacy aliases of the same mark.
+- `public/xelobot-og.png` — 1200×630 social-share image (`og-image.png` is the
+  legacy alias).
 - `public/robots.txt`, `public/sitemap.xml` — update the domain if not
   deploying to `https://xelobot.com`, and keep the sitemap in sync with
   `PUBLIC_ROUTES` in `config/site.js`.

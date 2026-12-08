@@ -194,7 +194,7 @@ export default function seoPlugin() {
             '@id': `${siteUrl}/#organization`,
             name: BRAND.name,
             url: siteUrl,
-            logo: `${siteUrl}/logo.png`,
+            logo: `${siteUrl}/xelobot-logo.png`,
             description: BRAND.defaultDescription,
           },
           {
@@ -258,7 +258,7 @@ export default function seoPlugin() {
                   '@type': 'Organization',
                   name: BRAND.name,
                   url: siteUrl,
-                  logo: { '@type': 'ImageObject', url: `${siteUrl}/logo.png` },
+                  logo: { '@type': 'ImageObject', url: `${siteUrl}/xelobot-logo.png` },
                 },
               },
               brand: BRAND,

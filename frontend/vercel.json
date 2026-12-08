@@ -25,8 +25,14 @@
       ]
     },
     {
-      "source": "/(logo.png|og-image.png)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
+      "source": "/(xelobot-logo.png|xelobot-og.png|xelobot-icon-512.png|xelobot-icon-192.png)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/(logo.png|og-image.png|favicon.png|favicon-192.png)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }]
     },
     {
       "source": "/(robots.txt|sitemap.xml|ads.txt)",

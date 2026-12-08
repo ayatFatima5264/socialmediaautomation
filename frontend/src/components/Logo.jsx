@@ -3,9 +3,11 @@
 // ratio. Single source of truth for the app sidebar, auth screen, marketing
 // header/footer and loader.
 //
-// The mark is the real brand asset (/public/logo.png) rather than a hand-drawn
-// SVG copy, so there is one file to change when the logo changes and no second
-// version to drift out of step. The favicon is generated from the same file.
+// The mark is the real brand asset (/public/xelobot-logo.png) rather than a
+// hand-drawn SVG copy, so there is one file to change when the logo changes and
+// no second version to drift out of step. The favicons are generated from the
+// mark in that same file. The asset name is versioned so a returning browser
+// that cached the old placeholder under /logo.png cannot keep serving it.
 //
 // `height` is set as an attribute as well as a style so the element reserves
 // space before the image loads and nothing shifts around it. The dark logo is
@@ -14,7 +16,7 @@
 export default function Logo({ size = 36, className = '', alt = 'Xelobot' }) {
   return (
     <img
-      src="/logo.png"
+      src="/xelobot-logo.png"
       height={size}
       alt={alt}
       className={className}

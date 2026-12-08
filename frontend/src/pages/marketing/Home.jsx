@@ -25,7 +25,7 @@ const JSON_LD = {
       '@type': 'Organization',
       name: SITE.name,
       url: SITE.url,
-      logo: `${SITE.url}/logo.png`,
+      logo: `${SITE.url}/xelobot-logo.png`,
       description: SITE.description,
     },
     { '@type': 'WebSite', name: SITE.name, url: SITE.url },

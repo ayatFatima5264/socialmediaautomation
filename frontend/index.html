@@ -23,7 +23,7 @@
       property="og:description"
       content="Generate, schedule, and publish on-brand social content with AI — across every platform, from one studio."
     />
-    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:image" content="/xelobot-og.png" />
 
     <!-- Twitter defaults -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -32,13 +32,16 @@
       name="twitter:description"
       content="Generate, schedule, and publish on-brand social content with AI — across every platform, from one studio."
     />
-    <meta name="twitter:image" content="/og-image.png" />
+    <meta name="twitter:image" content="/xelobot-og.png" />
 
-    <!-- The same file the Logo component renders, so the tab icon and the mark
-         on the page are one asset and cannot drift apart. apple-touch-icon is
-         what iOS uses when the site is added to a home screen. -->
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/favicon-192.png" />
+    <!-- Square favicons cropped from the approved mark in xelobot-logo.png, so
+         the tab icon and the on-page logo cannot drift apart. The filenames are
+         versioned to bypass browsers and edges still holding the old
+         placeholder; apple-touch-icon is what iOS uses when the site is added
+         to a home screen. -->
+    <link rel="icon" type="image/png" sizes="512x512" href="/xelobot-icon-512.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/xelobot-icon-192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/xelobot-icon-192.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -103,7 +106,7 @@
       <div id="app-boot">
         <div style="text-align: center">
           <div class="boot-mark">
-            <img src="/logo.png" alt="Xelobot" />
+            <img src="/xelobot-logo.png" alt="Xelobot" />
           </div>
           <div class="boot-row">
             <span class="boot-spin"></span>

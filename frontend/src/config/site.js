@@ -35,7 +35,7 @@ export const SITE = {
     'Xelobot is an AI social media employee. Tell it what you need and its agents plan, write, design visuals, schedule and prepare posts across every network. You review and approve before anything publishes.',
   url: SITE_URL,
   // Social sharing image (Open Graph / Twitter). Lives in /public.
-  ogImage: `${SITE_URL}/og-image.png`,
+  ogImage: `${SITE_URL}/xelobot-og.png`,
   twitter: '@xelobot',
   supportEmail: 'autosocialai5264@gmail.com',
   // Displayed on the contact page and used for the tel: link. Stored exactly as
