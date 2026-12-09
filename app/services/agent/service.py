@@ -125,6 +125,7 @@ class AgentService:
     def _build_tools(self) -> dict[str, ToolDef]:
         return {
             "get_context": ToolDef("get_context", "Return safe user-scoped context.", False, self._tool_get_context),
+            "get_analytics_overview": ToolDef("get_analytics_overview", "Get real analytics overview for the user.", False, self._tool_get_analytics_overview),
             "generate_social_posts": ToolDef("generate_social_posts", "Generate real social captions and hashtags using the existing post generation service.", False, self._tool_generate_social_posts),
             "revise_social_posts": ToolDef("revise_social_posts", "Revise the latest generated caption using the existing AI copy editing service.", False, self._tool_revise_social_posts),
             "edit_image_layers": ToolDef("edit_image_layers", "Interpret an image edit and apply the supported layer operations to the active image preview.", False, self._tool_edit_image_layers),
@@ -177,23 +178,177 @@ class AgentService:
             raise HTTPException(status_code=404, detail="Account not found")
         return account
 
-    def _parse_datetime(self, value: Any) -> datetime:
+    def _parse_datetime(self, value: Any, *, require_timezone: bool = False) -> datetime:
         if isinstance(value, datetime):
             dt = value
         elif isinstance(value, str) and value.strip():
-            raw = value.strip().replace("Z", "+00:00")
+            raw = value.strip()
+            # Support common ISO 8601 forms: Z suffix, explicit offsets, space separator.
+            if raw.endswith("Z") or raw.endswith("z"):
+                raw = raw[:-1] + "+00:00"
+            raw = raw.replace(" ", "T", 1) if " " in raw and "T" not in raw else raw
+            # Normalize +0500 / -0530 to +05:00 / -05:30 for fromisoformat compatibility.
+            m = re.search(r"([+-])(\d{2})(\d{2})$", raw)
+            if m:
+                raw = raw[:-5] + f"{m.group(1)}{m.group(2)}:{m.group(3)}"
             try:
                 dt = datetime.fromisoformat(raw)
             except ValueError as exc:
-                raise HTTPException(status_code=422, detail="Invalid datetime format") from exc
+                raise HTTPException(status_code=422, detail="Invalid datetime format. Use ISO 8601, for example 2026-12-10T09:00:00Z or 2026-12-10T09:00:00+05:00.") from exc
         else:
             raise HTTPException(status_code=422, detail="scheduled_time is required")
         if dt.tzinfo is None:
+            if require_timezone:
+                raise HTTPException(status_code=422, detail="Please include a timezone in the scheduled time (for example Z for UTC or an offset like +05:00) so I don't schedule it at the wrong time.")
+            # Preserve existing behavior for internal callers: treat naive as UTC.
             dt = dt.replace(tzinfo=timezone.utc)
         return dt
 
     def _tool_get_context(self, session: AgentSession, input: dict[str, Any]) -> dict[str, Any]:
         return {"context": build_agent_context(self.db, self.user, module=session.module)}
+
+    def _tool_get_analytics_overview(self, session: AgentSession, input: dict[str, Any]) -> dict[str, Any]:
+        days = int(input.get("days") or 30)
+        days = max(1, min(days, 90))
+        from app.services.analytics import service as analytics_service
+        overview = analytics_service.overview(self.db, self.user.id, days=days, top=5)
+        return {
+            "analytics": {
+                "days": overview.get("days"),
+                "totals": overview.get("totals", {}),
+                "changes": overview.get("changes", {}),
+                "top_posts": overview.get("top_posts", [])[:5],
+                "low_posts": overview.get("low_posts", [])[:3],
+                "audiences": overview.get("audiences", {}),
+                "unavailable": overview.get("unavailable", []),
+                "last_synced_at": overview.get("last_synced_at").isoformat() if overview.get("last_synced_at") else None,
+            }
+        }
+
+    def _general_prompt_context(self, session: AgentSession) -> dict[str, Any]:
+        ctx = build_agent_context(self.db, self.user, module=session.module)
+        ctx["analytics_7d"] = self._analytics_summary()
+        posts = ctx.get("recent_posts") or []
+        pending = [p for p in posts if p.get("status") in {"draft", "pending", "scheduled", "failed"}]
+        ctx["attention"] = {
+            "pending_or_problem_posts": pending[:5],
+            "disconnected_accounts": [a for a in (ctx.get("connected_accounts") or []) if a.get("status") != "connected"],
+            "connected_account_count": len([a for a in (ctx.get("connected_accounts") or []) if a.get("status") == "connected"]),
+        }
+        return ctx
+
+    def _llm_general_response(self, session: AgentSession, text: str) -> dict[str, Any]:
+        provider = get_provider()
+        history = self._history_for_llm(session)
+        context = self._general_prompt_context(session)
+        system = (
+            "You are Xelobot, an AI social media employee inside a real product. "
+            "Help with social media questions, account/context analysis, content ideas, post drafting, planning, image/video guidance, scheduling guidance, analytics, and account status. "
+            "Use ONLY provided context/history. Never invent connected accounts, posts, plans, analytics, publishing results, or external actions. "
+            "Be specific and useful. If asked what needs attention, inspect context and give concrete items (failed/scheduled/draft posts, disconnected accounts, missing profile/accounts, plan status, analytics signals). "
+            "If asked to create a post, ask ONE clarifying question only when essential (topic/offer/audience/platform); otherwise draft/propose next action using context. "
+            "If asked for a content plan, call create_content_plan when enough info exists; use sensible defaults from context (connected platforms or linkedin, 7 days) and avoid unnecessary questions. "
+            "If asked to generate/approve/publish/schedule/delete/disconnect, use the matching tool. Sensitive actions require confirmation and must be routed through tool_call so the system enforces confirmation. "
+            "Never claim an action succeeded unless a tool result confirms it. "
+            "For image requests: say image generation/editing is available in Image Studio and offer to draft a prompt/caption; do not claim an image was created. "
+            "For video requests: say video creation is available in Video Studio and offer to draft a script/brief; do not claim a video was created. "
+            "When data is needed call get_context. When performance/analytics is asked call get_analytics_overview. "
+            "Supported tools: get_context, get_analytics_overview, create_content_plan, generate_content_plan, approve_content_plan, generate_social_posts, revise_social_posts, publish_post, schedule_post, delete_post, disconnect_account. "
+            "Return ONLY JSON with keys: assistant_message (string), tool_call (object|null), clarifying_question (boolean), suggested_prompts (array of strings). "
+            "tool_call shape: {\"name\": string, \"input\": object, \"reason\": string}. If no tool is needed, tool_call must be null."
+        )
+        user = json.dumps({"user_message": text, "module": session.module, "context": context, "conversation_history": history}, ensure_ascii=False)
+        raw = _run_async(provider.complete(system=system, user=user, max_tokens=min(getattr(settings, "ai_max_tokens", 1024), 1400), temperature=0.2, json_mode=True, context={"feature": "agent_general_chat"}))
+        parsed = _parse_ai_json(raw)
+        if not isinstance(parsed, dict):
+            raise ValueError("Agent LLM returned invalid JSON")
+        return parsed
+
+    def _planned_response_general_llm(self, session: AgentSession, text: str, user_message_id: int, idempotency_key: str | None) -> AgentResponse:
+        parsed = self._llm_general_response(session, text)
+        msg_text = str(parsed.get("assistant_message") or "").strip()
+        suggestions = parsed.get("suggested_prompts") if isinstance(parsed.get("suggested_prompts"), list) else []
+        suggestions = [str(s) for s in suggestions[:4] if str(s).strip()]
+        call = parsed.get("tool_call")
+        allowed = {"get_context", "get_analytics_overview", "create_content_plan", "generate_content_plan", "approve_content_plan", "generate_social_posts", "revise_social_posts", "publish_post", "schedule_post", "delete_post", "disconnect_account"}
+        if isinstance(call, dict) and call.get("name") in allowed:
+            name = str(call["name"])
+            tool_input = call.get("input") if isinstance(call.get("input"), dict) else {}
+            response = self._execute_safe_tool(session, name, tool_input, user_message_id, idempotency_key)
+            if suggestions:
+                response.suggested_prompts = suggestions
+            elif not response.suggested_prompts:
+                response.suggested_prompts = self._general_suggestions(self._general_prompt_context(session))
+            return response
+        if not msg_text:
+            msg_text = "What do you want help with for your social media right now?"
+        msg = self._add_message(session, role="assistant", kind="ask", content=msg_text, payload={"general_llm": True})
+        return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=suggestions or self._general_suggestions(self._general_prompt_context(session)), context={"module": session.module})
+
+    def _planned_response_general_fallback(self, session: AgentSession, text: str, user_message_id: int, idempotency_key: str | None) -> AgentResponse:
+        ctx = self._general_prompt_context(session)
+        lower = text.lower()
+        accounts = ctx.get("connected_accounts") or []
+        plans = ctx.get("recent_plans") or []
+        posts = ctx.get("recent_posts") or []
+        attention = ctx.get("attention") or {}
+        if any(k in lower for k in ["attention", "what needs", "this week", "priority", "priorities"]):
+            lines = []
+            disconnected = attention.get("disconnected_accounts") or []
+            problem_posts = attention.get("pending_or_problem_posts") or []
+            if disconnected:
+                lines.append("Disconnected accounts: " + ", ".join([a.get("platform", "?") for a in disconnected]))
+            failed = [p for p in problem_posts if p.get("status") == "failed"]
+            scheduled = [p for p in problem_posts if p.get("status") == "scheduled"]
+            drafts = [p for p in problem_posts if p.get("status") in {"draft", "pending"}]
+            if failed:
+                lines.append(f"Failed posts needing review: {len(failed)}")
+            if scheduled:
+                lines.append(f"Scheduled posts queued: {len(scheduled)}")
+            if drafts:
+                lines.append(f"Draft/pending posts: {len(drafts)}")
+            if not accounts:
+                lines.append("No connected social accounts yet.")
+            if plans:
+                latest = plans[0]
+                lines.append(f"Latest plan #{latest.get('id')} is {latest.get('status')} ({latest.get('generated_posts',0)}/{latest.get('total_posts',0)} posts).")
+            if not lines:
+                lines.append("No urgent issues detected from your current account context.")
+            msg = self._add_message(session, role="assistant", kind="ask", content="This week needs attention:\n- " + "\n- ".join(lines), payload={"fallback": "attention"})
+            return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=self._general_suggestions(ctx), context={"module": session.module})
+        if any(k in lower for k in ["connected account", "accounts", "platforms connected", "account status"]):
+            content = "No connected social accounts found." if not accounts else "Connected accounts:\n" + "\n".join([f"- {a['platform']}: {a['status']}" + (f" (@{a['username']})" if a.get('username') else "") for a in accounts])
+            msg = self._add_message(session, role="assistant", kind="execute", content=content, payload={"accounts": accounts})
+            return AgentResponse(kind="execute", session=session, message=msg, messages=[msg], suggested_prompts=self._general_suggestions(ctx), context={"module": session.module})
+        if any(k in lower for k in ["analytics", "performance", "how are my posts", "engagement"]):
+            return self._execute_safe_tool(session, "get_analytics_overview", {"days": 30}, user_message_id, idempotency_key)
+        if "plan" in lower or "calendar" in lower:
+            if any(k in lower for k in ["create", "make", "build", "plan "]):
+                platforms = [a.get("platform") for a in accounts if a.get("status") == "connected"] or ["linkedin"]
+                name = "LinkedIn 7-day plan" if "linkedin" in lower else "7-day content plan"
+                days = 7
+                m = re.search(r"(\\d+)\\s*-?\\s*day", lower)
+                if m:
+                    days = max(1, min(int(m.group(1)), 30))
+                selected = [p for p in ["linkedin","instagram","facebook","x","twitter","pinterest","threads","youtube"] if p in lower]
+                if not selected:
+                    selected = platforms[:1]
+                selected = ["twitter" if p == "x" else p for p in selected]
+                return self._execute_safe_tool(session, "create_content_plan", {"platforms": selected[:3], "duration_days": days, "name": name}, user_message_id, idempotency_key)
+        if any(k in lower for k in ["create post", "write post", "draft post", "i want to create post", "post for"]):
+            platforms = [a.get("platform") for a in accounts if a.get("status") == "connected"] or ["linkedin"]
+            plat = next((p for p in ["linkedin","instagram","facebook","twitter","x","pinterest","threads","youtube"] if p in lower), platforms[0])
+            plat = "twitter" if plat == "x" else plat
+            msg = self._add_message(session, role="assistant", kind="ask", content=f"I can draft that post for {plat}. What topic, offer, or announcement should it focus on? If you want, include the audience and tone.", payload={"fallback": "create_post_clarify", "platform": plat})
+            return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=[f"Draft a {plat} post about a new product launch", f"Write a {plat} post about AI automation for small businesses"], context={"module": session.module})
+        if any(k in lower for k in ["image", "thumbnail", "design", "visual"]):
+            msg = self._add_message(session, role="assistant", kind="ask", content="Image generation/editing is available in Image Studio. Tell me the goal, platform, and text/style you want, and I can draft a strong image prompt or caption.", payload={"fallback": "image_guidance"})
+            return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=["Draft an image prompt for a LinkedIn product launch", "Write a caption for an Instagram promo image"], context={"module": session.module})
+        if any(k in lower for k in ["video", "reel", "short"]):
+            msg = self._add_message(session, role="assistant", kind="ask", content="Video creation is available in Video Studio. Tell me the topic, platform, and length, and I can draft a script/brief you can use there.", payload={"fallback": "video_guidance"})
+            return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=["Draft a 30-second Instagram Reel script about our service", "Create a YouTube Shorts brief for a product tip"], context={"module": session.module})
+        msg = self._add_message(session, role="assistant", kind="error", content="The AI provider is not configured, so I can't fully understand this request right now. Configure an AI provider for contextual replies. I can still help with connected accounts, analytics, or creating a plan from your connected platforms.", payload={"fallback": "no_llm"})
+        return AgentResponse(kind="error", session=session, message=msg, messages=[msg], suggested_prompts=self._general_suggestions(ctx), context={"module": session.module, "provider_configured": False})
 
     def _tool_generate_social_posts(self, session: AgentSession, input: dict[str, Any]) -> dict[str, Any]:
         topic = str(input.get("topic") or "").strip()
@@ -759,18 +914,19 @@ class AgentService:
 
     def _preview_schedule_post(self, session: AgentSession, input: dict[str, Any]) -> dict[str, Any]:
         post = self._owned_post(int(input.get("post_id")))
-        dt = self._parse_datetime(input.get("scheduled_time"))
+        dt = self._parse_datetime(input.get("scheduled_time"), require_timezone=True)
         return {"action": "schedule_post", "summary": f"Schedule post #{post.id} on {post.platform}", "target": {"type": "post", "id": post.id, "platform": post.platform, "status": post.status}, "content_preview": (post.content or "")[:280], "requested_scheduled_time": dt.isoformat(), "warnings": ["Scheduling updates the real post schedule and may result in publication at the scheduled time."], "requires_confirmation": True}
 
     def _tool_schedule_post(self, session: AgentSession, input: dict[str, Any]) -> dict[str, Any]:
         post = self._owned_post(int(input.get("post_id")))
-        dt = to_naive_utc(self._parse_datetime(input.get("scheduled_time")))
+        requested = self._parse_datetime(input.get("scheduled_time"), require_timezone=True)
+        dt = to_naive_utc(requested)
         if dt <= utcnow():
             raise HTTPException(status_code=422, detail="scheduled_time must be in the future")
         post.scheduled_time = dt
         post.status = PostStatus.scheduled.value
         self.db.commit(); self.db.refresh(post)
-        return {"post_id": post.id, "status": post.status, "scheduled_time": post.scheduled_time.isoformat() if post.scheduled_time else None}
+        return {"post_id": post.id, "status": post.status, "scheduled_time": post.scheduled_time.isoformat() if post.scheduled_time else None, "requested_scheduled_time": requested.isoformat()}
 
     def _preview_delete_post(self, session: AgentSession, input: dict[str, Any]) -> dict[str, Any]:
         post = self._owned_post(int(input.get("post_id")))
@@ -966,13 +1122,7 @@ class AgentService:
         lower = text.lower().strip()
         suggested = ["Create a 7-day content plan for LinkedIn", "Generate my latest content plan", "Approve plan posts", "Show my connected accounts"]
         if any(k in lower for k in ["connected account", "accounts", "platforms connected"]):
-            action = self._create_action(session, message_id=user_message_id, tool_name="get_context", status="completed", requires_confirmation=False, input={"intent": "list_accounts"}, idempotency_key=idempotency_key)
-            action = self._execute_action(session, action)
-            accounts = action.result.get("context", {}).get("connected_accounts", [])
-            content = "No connected social accounts found." if not accounts else "Connected accounts:\n" + "\n".join([f"- {a['platform']}: {a['status']}" + (f" (@{a['username']})" if a.get('username') else "") for a in accounts])
-            msg = self._add_message(session, role="assistant", kind="execute", content=content, payload={"accounts": accounts, "action_id": action.id})
-            action.message_id = msg.id; self.db.commit(); self.db.refresh(action)
-            return AgentResponse(kind="execute", session=session, message=msg, action=action, messages=[msg], suggested_prompts=suggested, context={"module": session.module})
+            return self._execute_safe_tool(session, "get_context", {"intent": "list_accounts"}, user_message_id, idempotency_key)
 
         post_id_match = re.search(r"\bpost\s*#?(\d+)\b", lower)
         post_id = int(post_id_match.group(1)) if post_id_match else None
@@ -1033,9 +1183,13 @@ class AgentService:
             msg = self._add_message(session, role="assistant", kind="ask", content="I can prepare that sensitive action, but I need the exact target (post ID/platform/date-time). I will not execute without explicit confirmation.", payload={"requires_confirmation": True})
             return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=suggested, context={"requires_confirmation": True})
 
-        ctx = build_agent_context(self.db, self.user, module=session.module)
-        msg = self._add_message(session, role="assistant", kind="ask", content="I can inspect your account context and prepare planner actions with confirmation. Tell me what you want to do; publish/schedule/delete/disconnect/spend and plan generation/approval will require explicit confirmation before execution.", payload={"capabilities": ctx.get("capabilities", {})})
-        return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=suggested, context={"module": session.module})
+        if self._llm_available():
+            try:
+                return self._planned_response_general_llm(session, text, user_message_id, idempotency_key)
+            except Exception as exc:
+                logger.warning("General agent LLM fallback: %s", exc)
+
+        return self._planned_response_general_fallback(session, text, user_message_id, idempotency_key)
 
     def _planned_response_rules(self, session: AgentSession, text: str, user_message_id: int, idempotency_key: str | None, lower: str, suggested: list[str]) -> AgentResponse | None:
         if session.module == "autopilot":
@@ -1507,6 +1661,241 @@ class AgentService:
             return [f"Generate plan {plan_id}", f"Approve plan {plan_id}", f"Add a post to plan {plan_id}", "Show my content plans"]
         return ["Create a 7-day content plan for LinkedIn", "Generate my latest content plan", "Approve plan posts", "Show my connected accounts"]
 
+    def _general_suggestions(self, context: dict[str, Any] | None = None) -> list[str]:
+        context = context or {}
+        suggestions = ["What needs my attention this week?", "Create a 7-day content plan", "Draft a LinkedIn post for my business"]
+        accounts = context.get("connected_accounts") or []
+        plans = context.get("recent_plans") or []
+        posts = context.get("recent_posts") or []
+        if accounts:
+            suggestions.append("How are my connected accounts doing?")
+        if plans:
+            suggestions.append(f"Show progress for plan {plans[0].get('id')}")
+        if posts:
+            suggestions.append("Which posts are scheduled or need review?")
+        # keep unique, short list
+        out: list[str] = []
+        for s in suggestions:
+            if s not in out:
+                out.append(s)
+        return out[:4]
+
+    def _analytics_summary(self) -> dict[str, Any]:
+        try:
+            from app.services.analytics import service as analytics_service
+            overview = analytics_service.overview(self.db, self.user.id, days=7, top=3)
+            # keep compact/safe
+            return {
+                "days": overview.get("days"),
+                "totals": overview.get("totals", {}),
+                "changes": overview.get("changes", {}),
+                "top_posts": [
+                    {"post_id": p.get("post_id"), "platform": p.get("platform"), "metrics": p.get("metrics", {})}
+                    for p in (overview.get("top_posts") or [])[:3]
+                ],
+                "accounts_with_data": len([a for a in (overview.get("accounts") or []) if a.get("source") != "unavailable"]),
+                "unavailable": (overview.get("unavailable") or [])[:3],
+            }
+        except Exception as exc:
+            logger.warning("Agent analytics summary unavailable: %s", exc)
+            return {"unavailable": [{"metric": "analytics", "reason": "Analytics data could not be loaded right now."}]}
+
+    def _general_prompt_context(self, session: AgentSession) -> dict[str, Any]:
+        ctx = build_agent_context(self.db, self.user, module=session.module)
+        ctx["analytics_7d"] = self._analytics_summary()
+        # include actionable issues
+        posts = ctx.get("recent_posts") or []
+        pending = [p for p in posts if p.get("status") in {"draft", "pending", "scheduled", "failed"}]
+        ctx["attention"] = {
+            "pending_or_problem_posts": pending[:5],
+            "disconnected_accounts": [a for a in (ctx.get("connected_accounts") or []) if a.get("status") != "connected"],
+            "connected_account_count": len([a for a in (ctx.get("connected_accounts") or []) if a.get("status") == "connected"]),
+        }
+        return ctx
+
+    def _llm_general_response(self, session: AgentSession, text: str) -> dict[str, Any]:
+        provider = get_provider()
+        history = self._history_for_llm(session)
+        context = self._general_prompt_context(session)
+        system = (
+            "You are Xelobot, an AI social media employee inside a real product. "
+            "You help with social media questions, account/context analysis, content ideas, post drafting, planning, image/video guidance, scheduling guidance, analytics, and account status. "
+            "Use ONLY the provided context and conversation history. Never invent connected accounts, posts, plans, analytics, publishing results, or external actions. "
+            "Be specific and useful. If the user asks what needs attention, inspect the context and give concrete items (failed/scheduled/draft posts, disconnected accounts, missing profile/accounts, plan status, analytics signals). "
+            "If the user asks to create a post, ask ONE clarifying question only when essential (topic/offer/audience/platform) and otherwise draft the post or propose the next action. "
+            "If the user asks for a content plan, call create_content_plan when enough info exists; use sensible defaults from context (connected platforms or linkedin, 7 days) and do not ask unnecessary questions. "
+            "If the user asks to generate/approve/publish/schedule/delete/disconnect, use the matching tool. Sensitive actions (generate_content_plan execution, approve_content_plan, publish_post, schedule_post, delete_post, disconnect_account, launch/spend ads, delete_plan_post, activate_autopilot) require confirmation and must be routed through tool_call so the system can enforce confirmation. "
+            "Never claim an action succeeded unless a tool result confirms it. "
+            "For image requests, explain that image generation/editing is available in the Image Studio and offer to draft the prompt/caption; do not claim an image was created. "
+            "For video requests, explain that video creation is available in Video Studio and offer to draft a script/brief; do not claim a video was created. "
+            "When you need data, call get_context. When the user wants analytics/performance, call get_analytics_overview. "
+            "Supported tools: get_context, get_analytics_overview, create_content_plan, generate_content_plan, approve_content_plan, generate_social_posts, revise_social_posts, publish_post, schedule_post, delete_post, disconnect_account. "
+            "Return ONLY JSON with keys: assistant_message (string), tool_call (object|null), clarifying_question (boolean), suggested_prompts (array of strings). "
+            "tool_call shape: {\"name\": string, \"input\": object, \"reason\": string}. "
+            "If no tool is needed, tool_call must be null. Keep assistant_message concise but concrete."
+        )
+        user = json.dumps({
+            "user_message": text,
+            "module": session.module,
+            "context": context,
+            "conversation_history": history,
+        }, ensure_ascii=False)
+        raw = _run_async(provider.complete(
+            system=system,
+            user=user,
+            max_tokens=min(getattr(settings, "ai_max_tokens", 1024), 1400),
+            temperature=0.2,
+            json_mode=True,
+            context={"feature": "agent_general_chat"},
+        ))
+        parsed = _parse_ai_json(raw)
+        if not isinstance(parsed, dict):
+            raise ValueError("Agent LLM returned invalid JSON")
+        return parsed
+
+    def _tool_get_analytics_overview(self, session: AgentSession, input: dict[str, Any]) -> dict[str, Any]:
+        days = int(input.get("days") or 30)
+        days = max(1, min(days, 90))
+        from app.services.analytics import service as analytics_service
+        overview = analytics_service.overview(self.db, self.user.id, days=days, top=5)
+        return {
+            "analytics": {
+                "days": overview.get("days"),
+                "totals": overview.get("totals", {}),
+                "changes": overview.get("changes", {}),
+                "top_posts": overview.get("top_posts", [])[:5],
+                "low_posts": overview.get("low_posts", [])[:3],
+                "audiences": overview.get("audiences", {}),
+                "unavailable": overview.get("unavailable", []),
+                "last_synced_at": overview.get("last_synced_at").isoformat() if overview.get("last_synced_at") else None,
+            }
+        }
+
+    def _general_prompt_context(self, session: AgentSession) -> dict[str, Any]:
+        ctx = build_agent_context(self.db, self.user, module=session.module)
+        ctx["analytics_7d"] = self._analytics_summary()
+        posts = ctx.get("recent_posts") or []
+        pending = [p for p in posts if p.get("status") in {"draft", "pending", "scheduled", "failed"}]
+        ctx["attention"] = {
+            "pending_or_problem_posts": pending[:5],
+            "disconnected_accounts": [a for a in (ctx.get("connected_accounts") or []) if a.get("status") != "connected"],
+            "connected_account_count": len([a for a in (ctx.get("connected_accounts") or []) if a.get("status") == "connected"]),
+        }
+        return ctx
+
+    def _llm_general_response(self, session: AgentSession, text: str) -> dict[str, Any]:
+        provider = get_provider()
+        history = self._history_for_llm(session)
+        context = self._general_prompt_context(session)
+        system = (
+            "You are Xelobot, an AI social media employee inside a real product. "
+            "Help with social media questions, account/context analysis, content ideas, post drafting, planning, image/video guidance, scheduling guidance, analytics, and account status. "
+            "Use ONLY provided context/history. Never invent connected accounts, posts, plans, analytics, publishing results, or external actions. "
+            "Be specific and useful. If asked what needs attention, inspect context and give concrete items (failed/scheduled/draft posts, disconnected accounts, missing profile/accounts, plan status, analytics signals). "
+            "If asked to create a post, ask ONE clarifying question only when essential (topic/offer/audience/platform); otherwise draft/propose next action using context. "
+            "If asked for a content plan, call create_content_plan when enough info exists; use sensible defaults from context (connected platforms or linkedin, 7 days) and avoid unnecessary questions. "
+            "If asked to generate/approve/publish/schedule/delete/disconnect, use the matching tool. Sensitive actions require confirmation and must be routed through tool_call so the system enforces confirmation. "
+            "Never claim an action succeeded unless a tool result confirms it. "
+            "For image requests: say image generation/editing is available in Image Studio and offer to draft a prompt/caption; do not claim an image was created. "
+            "For video requests: say video creation is available in Video Studio and offer to draft a script/brief; do not claim a video was created. "
+            "When data is needed call get_context. When performance/analytics is asked call get_analytics_overview. "
+            "Supported tools: get_context, get_analytics_overview, create_content_plan, generate_content_plan, approve_content_plan, generate_social_posts, revise_social_posts, publish_post, schedule_post, delete_post, disconnect_account. "
+            "Return ONLY JSON with keys: assistant_message (string), tool_call (object|null), clarifying_question (boolean), suggested_prompts (array of strings). "
+            "tool_call shape: {\"name\": string, \"input\": object, \"reason\": string}. If no tool is needed, tool_call must be null."
+        )
+        user = json.dumps({"user_message": text, "module": session.module, "context": context, "conversation_history": history}, ensure_ascii=False)
+        raw = _run_async(provider.complete(system=system, user=user, max_tokens=min(getattr(settings, "ai_max_tokens", 1024), 1400), temperature=0.2, json_mode=True, context={"feature": "agent_general_chat"}))
+        parsed = _parse_ai_json(raw)
+        if not isinstance(parsed, dict):
+            raise ValueError("Agent LLM returned invalid JSON")
+        return parsed
+
+    def _planned_response_general_llm(self, session: AgentSession, text: str, user_message_id: int, idempotency_key: str | None) -> AgentResponse:
+        parsed = self._llm_general_response(session, text)
+        msg_text = str(parsed.get("assistant_message") or "").strip()
+        suggestions = parsed.get("suggested_prompts") if isinstance(parsed.get("suggested_prompts"), list) else []
+        suggestions = [str(s) for s in suggestions[:4] if str(s).strip()]
+        call = parsed.get("tool_call")
+        allowed = {"get_context", "get_analytics_overview", "create_content_plan", "generate_content_plan", "approve_content_plan", "generate_social_posts", "revise_social_posts", "publish_post", "schedule_post", "delete_post", "disconnect_account"}
+        if isinstance(call, dict) and call.get("name") in allowed:
+            name = str(call["name"])
+            tool_input = call.get("input") if isinstance(call.get("input"), dict) else {}
+            response = self._execute_safe_tool(session, name, tool_input, user_message_id, idempotency_key)
+            if suggestions:
+                response.suggested_prompts = suggestions
+            elif not response.suggested_prompts:
+                response.suggested_prompts = self._general_suggestions(self._general_prompt_context(session))
+            return response
+        if not msg_text:
+            msg_text = "What do you want help with for your social media right now?"
+        msg = self._add_message(session, role="assistant", kind="ask", content=msg_text, payload={"general_llm": True})
+        return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=suggestions or self._general_suggestions(self._general_prompt_context(session)), context={"module": session.module})
+
+    def _planned_response_general_fallback(self, session: AgentSession, text: str, user_message_id: int, idempotency_key: str | None) -> AgentResponse:
+        ctx = self._general_prompt_context(session)
+        lower = text.lower()
+        accounts = ctx.get("connected_accounts") or []
+        plans = ctx.get("recent_plans") or []
+        posts = ctx.get("recent_posts") or []
+        attention = ctx.get("attention") or {}
+        if any(k in lower for k in ["attention", "what needs", "this week", "priority", "priorities"]):
+            lines = []
+            disconnected = attention.get("disconnected_accounts") or []
+            problem_posts = attention.get("pending_or_problem_posts") or []
+            if disconnected:
+                lines.append("Disconnected accounts: " + ", ".join([a.get("platform", "?") for a in disconnected]))
+            failed = [p for p in problem_posts if p.get("status") == "failed"]
+            scheduled = [p for p in problem_posts if p.get("status") == "scheduled"]
+            drafts = [p for p in problem_posts if p.get("status") in {"draft", "pending"}]
+            if failed:
+                lines.append(f"Failed posts needing review: {len(failed)}")
+            if scheduled:
+                lines.append(f"Scheduled posts queued: {len(scheduled)}")
+            if drafts:
+                lines.append(f"Draft/pending posts: {len(drafts)}")
+            if not accounts:
+                lines.append("No connected social accounts yet.")
+            if plans:
+                latest = plans[0]
+                lines.append(f"Latest plan #{latest.get('id')} is {latest.get('status')} ({latest.get('generated_posts',0)}/{latest.get('total_posts',0)} posts).")
+            if not lines:
+                lines.append("No urgent issues detected from your current account context.")
+            msg = self._add_message(session, role="assistant", kind="ask", content="This week needs attention:\n- " + "\n- ".join(lines), payload={"fallback": "attention"})
+            return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=self._general_suggestions(ctx), context={"module": session.module})
+        if any(k in lower for k in ["connected account", "accounts", "platforms connected", "account status"]):
+            content = "No connected social accounts found." if not accounts else "Connected accounts:\n" + "\n".join([f"- {a['platform']}: {a['status']}" + (f" (@{a['username']})" if a.get('username') else "") for a in accounts])
+            msg = self._add_message(session, role="assistant", kind="execute", content=content, payload={"accounts": accounts})
+            return AgentResponse(kind="execute", session=session, message=msg, messages=[msg], suggested_prompts=self._general_suggestions(ctx), context={"module": session.module})
+        if any(k in lower for k in ["analytics", "performance", "how are my posts", "engagement"]):
+            return self._execute_safe_tool(session, "get_analytics_overview", {"days": 30}, user_message_id, idempotency_key)
+        if "plan" in lower or "calendar" in lower:
+            if any(k in lower for k in ["create", "make", "build", "plan "]):
+                platforms = [a.get("platform") for a in accounts if a.get("status") == "connected"] or ["linkedin"]
+                name = "LinkedIn 7-day plan" if "linkedin" in lower else "7-day content plan"
+                days = 7
+                m = re.search(r"(\\d+)\\s*-?\\s*day", lower)
+                if m:
+                    days = max(1, min(int(m.group(1)), 30))
+                selected = [p for p in ["linkedin","instagram","facebook","x","twitter","pinterest","threads","youtube"] if p in lower]
+                if not selected:
+                    selected = platforms[:1]
+                selected = ["twitter" if p == "x" else p for p in selected]
+                return self._execute_safe_tool(session, "create_content_plan", {"platforms": selected[:3], "duration_days": days, "name": name}, user_message_id, idempotency_key)
+        if any(k in lower for k in ["create post", "write post", "draft post", "i want to create post", "post for"]):
+            platforms = [a.get("platform") for a in accounts if a.get("status") == "connected"] or ["linkedin"]
+            plat = next((p for p in ["linkedin","instagram","facebook","twitter","x","pinterest","threads","youtube"] if p in lower), platforms[0])
+            plat = "twitter" if plat == "x" else plat
+            msg = self._add_message(session, role="assistant", kind="ask", content=f"I can draft that post for {plat}. What topic, offer, or announcement should it focus on? If you want, include the audience and tone.", payload={"fallback": "create_post_clarify", "platform": plat})
+            return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=[f"Draft a {plat} post about a new product launch", f"Write a {plat} post about AI automation for small businesses"], context={"module": session.module})
+        if any(k in lower for k in ["image", "thumbnail", "design", "visual"]):
+            msg = self._add_message(session, role="assistant", kind="ask", content="Image generation/editing is available in Image Studio. Tell me the goal, platform, and text/style you want, and I can draft a strong image prompt or caption.", payload={"fallback": "image_guidance"})
+            return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=["Draft an image prompt for a LinkedIn product launch", "Write a caption for an Instagram promo image"], context={"module": session.module})
+        if any(k in lower for k in ["video", "reel", "short"]):
+            msg = self._add_message(session, role="assistant", kind="ask", content="Video creation is available in Video Studio. Tell me the topic, platform, and length, and I can draft a script/brief you can use there.", payload={"fallback": "video_guidance"})
+            return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=["Draft a 30-second Instagram Reel script about our service", "Create a YouTube Shorts brief for a product tip"], context={"module": session.module})
+        msg = self._add_message(session, role="assistant", kind="error", content="The AI provider is not configured, so I can't fully understand this request right now. Configure an AI provider for contextual replies. I can still help with connected accounts, analytics, or creating a plan from your connected platforms.", payload={"fallback": "no_llm"})
+        return AgentResponse(kind="error", session=session, message=msg, messages=[msg], suggested_prompts=self._general_suggestions(ctx), context={"module": session.module, "provider_configured": False})
+
     def _autopilot_suggestions(self, result: dict[str, Any] | None, tool_input: dict[str, Any]) -> list[str]:
         result = result or {}
         automation_id = result.get("automation_id") or tool_input.get("automation_id")
@@ -1552,6 +1941,24 @@ class AgentService:
             return f"Created plan #{result.get('plan_id')} ({result.get('name')}) with {result.get('total_topics', 0)} topics for {', '.join(result.get('platforms', []))}. I can generate posts next, but I’ll need your confirmation before generation."
         if tool_name == "create_autopilot_rule":
             return f"Prepared Autopilot draft #{result.get('automation_id')} for {', '.join(result.get('platforms', []))}, {result.get('posts_per_week')} posts per week. Auto-publishing is off. Review it, then ask me to activate it."
+        if tool_name == "get_context":
+            accounts = ((result or {}).get("context") or {}).get("connected_accounts") or []
+            if not accounts:
+                return "No connected social accounts found."
+            return "Connected accounts:\n" + "\n".join([f"- {a['platform']}: {a['status']}" + (f" (@{a['username']})" if a.get('username') else "") for a in accounts])
+        if tool_name == "get_analytics_overview":
+            a = (result or {}).get("analytics", {})
+            totals = a.get("totals", {})
+            parts = []
+            for k in ["impressions", "reach", "engagement", "clicks", "followers"]:
+                if k in totals:
+                    parts.append(f"{k}={totals[k]}")
+            if not parts and totals:
+                parts = [f"{k}={v}" for k, v in list(totals.items())[:5]]
+            line = ", ".join(parts) if parts else "no platform metrics reported yet"
+            unavail = a.get("unavailable") or []
+            note = f" Unavailable: {len(unavail)} metric source(s)." if unavail else ""
+            return f"Analytics ({a.get('days', 30)} days): {line}.{note}"
         if tool_name == "activate_autopilot":
             return f"Autopilot #{result.get('automation_id')} is active. Auto-publishing is {'on' if result.get('auto_publish') else 'off'}; next execution is {result.get('next_run_at')}."
         if tool_name == "update_autopilot_rule":

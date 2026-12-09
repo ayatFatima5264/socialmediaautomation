@@ -58,8 +58,7 @@ def test_agent_creates_planner_strategy_without_confirmation(client, monkeypatch
     h = _auth(client)
     db = next(_db(client))
     u = db.scalars(select(User).where(User.email == "planner-agent@example.com")).first()
-    user_id = u.id
-    db.add(PlannerSettings(user_id=user_id, default_platforms=["linkedin"], default_frequency="daily", default_duration_days=7, default_posts_per_week=7))
+    db.add(PlannerSettings(user_id=u.id, default_platforms=["linkedin"], default_frequency="daily", default_duration_days=7, default_posts_per_week=7))
     db.commit(); db.close()
 
     async def fake_generate_strategy(**kwargs):
@@ -80,7 +79,7 @@ def test_agent_creates_planner_strategy_without_confirmation(client, monkeypatch
 
     db = next(_db(client))
     plan = db.get(ContentPlan, plan_id)
-    assert plan is not None and plan.user_id == user_id
+    assert plan is not None and plan.user_id == u.id
     assert plan.status == "strategy"
     assert len(plan.topics or []) == 3
     db.close()
