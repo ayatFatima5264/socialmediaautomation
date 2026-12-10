@@ -1,12 +1,13 @@
 import LegalPage from './LegalPage.jsx'
 import Seo from '../../components/Seo.jsx'
-import { SITE } from '../../config/site'
+import { COMPANY, SITE } from '../../config/site'
 
 const SECTIONS = [
   {
     heading: '1. Introduction',
     body: [
-      `This Privacy Policy explains how ${SITE.name} ("we", "us", or "our") collects, uses, shares, and protects your information when you use our website and application (the "Service"). We designed the Service to help you create and publish social media content, and we take the privacy of the data involved seriously.`,
+      `${SITE.name} is a software product developed and operated by ${COMPANY.legalName} ("Wyndcore Technologies", "we", "us", or "our"). This Privacy Policy explains how we collect, use, share, and protect your information when you use the ${SITE.name} website and application (the "Service").`,
+      `For the purposes of this policy, ${COMPANY.legalName} is the company responsible for operating the Service and for the handling of information in connection with the Service, as described in this policy.`,
       'By creating an account or using the Service, you agree to the practices described in this policy. If you do not agree, please do not use the Service.',
     ],
   },
@@ -96,7 +97,11 @@ const SECTIONS = [
   },
   {
     heading: '14. Contact Us',
-    body: [`Questions about this policy or your data? Reach us at ${SITE.supportEmail}.`],
+    body: [
+      `${COMPANY.legalName} operates ${SITE.name}.`,
+      `Official company website: ${COMPANY.website}`,
+      `Questions about this policy or your data? Contact us at ${SITE.supportEmail} or ${SITE.supportPhone}.`,
+    ],
   },
 ]
 

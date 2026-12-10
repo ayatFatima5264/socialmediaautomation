@@ -1,12 +1,13 @@
 import LegalPage from './LegalPage.jsx'
 import Seo from '../../components/Seo.jsx'
-import { SITE } from '../../config/site'
+import { COMPANY, SITE } from '../../config/site'
 
 const SECTIONS = [
   {
     heading: '1. Acceptance of Terms',
     body: [
-      `These Terms of Service ("Terms") govern your access to and use of ${SITE.name} (the "Service"). By creating an account or using the Service, you agree to these Terms. If you do not agree, do not use the Service.`,
+      `These Terms of Service ("Terms") govern your access to and use of ${SITE.name} (the "Service"). ${SITE.name} is a software product developed and operated by ${COMPANY.legalName} ("Wyndcore Technologies", "we", "us", or "our"), the operator and service provider of ${SITE.name}.`,
+      'By creating an account or using the Service, you agree to these Terms. If you do not agree, do not use the Service.',
     ],
   },
   {
@@ -91,7 +92,11 @@ const SECTIONS = [
   },
   {
     heading: '14. Contact',
-    body: [`Questions about these Terms? Contact us at ${SITE.supportEmail}.`],
+    body: [
+      `${COMPANY.legalName} operates ${SITE.name}.`,
+      `Official company website: ${COMPANY.website}`,
+      `Questions about these Terms? Contact us at ${SITE.supportEmail} or ${SITE.supportPhone}.`,
+    ],
   },
 ]
 

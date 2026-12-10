@@ -3,6 +3,7 @@ import { CtaPanel, PageHero, Section, SectionHead, Split } from './_ui.jsx'
 import Seo from '../../components/Seo.jsx'
 import Icon from '../../components/marketing/Icon.jsx'
 import ProductFrame from '../../components/marketing/ProductFrame.jsx'
+import { COMPANY } from '../../config/site'
 
 // ---------------------------------------------------------------------------
 // About, written from the product outward.
@@ -66,7 +67,7 @@ export default function About() {
             </p>
             <p>
               None of those steps is difficult on its own. The cost is in the
-              handoffs — and in the fact that skipping a week is always easier
+              handoffs - and in the fact that skipping a week is always easier
               than doing the round trip again.
             </p>
           </div>
@@ -79,15 +80,46 @@ export default function About() {
               it before it goes anywhere.
             </p>
             <p className="text-body">
-              Then it goes on a calendar, and the calendar publishes it — after
+              Then it goes on a calendar, and the calendar publishes it - after
               you approve it.
             </p>
           </div>
         </div>
       </Section>
 
-      {/* ---- What is built ------------------------------------------------ */}
+      {/* ---- Company & ownership ------------------------------------------ */}
       <Section tone="surface">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-16">
+          <SectionHead
+            eyebrow="Company &amp; Ownership"
+            title="The company behind Xelobot"
+          />
+          <div className="space-y-4 text-[15px] leading-relaxed text-muted">
+            <p>
+              Xelobot is a software product developed and operated by{' '}
+              <span className="font-medium text-body">{COMPANY.legalName}</span>.
+            </p>
+            <p>
+              Wyndcore Technologies is responsible for the development, operation,
+              and ongoing support of the Xelobot platform.
+            </p>
+            <p>
+              Official company website:{' '}
+              <a
+                href={COMPANY.website}
+                className="link-accent font-medium"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {COMPANY.website}
+              </a>
+            </p>
+          </div>
+        </div>
+      </Section>
+
+      {/* ---- What is built ------------------------------------------------ */}
+      <Section>
         <Split
           media={
             <ProductFrame

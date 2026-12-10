@@ -24,6 +24,12 @@ export const SITE_URL = (
   (typeof window !== 'undefined' ? window.location.origin : 'https://xelobot.com')
 ).replace(/\/$/, '')
 
+// Official parent company details (used for transparency / verification).
+export const COMPANY = {
+  legalName: 'WYNDCORE TECHNOLOGIES (SMC-PRIVATE) LIMITED',
+  website: 'https://www.wyndcoretech.com/',
+}
+
 export const SITE = {
   name: 'Xelobot',
   // Concise tagline used as the SEO title suffix.
@@ -39,7 +45,7 @@ export const SITE = {
   twitter: '@xelobot',
   supportEmail: 'autosocialai5264@gmail.com',
   // Displayed on the contact page and used for the tel: link. Stored exactly as
-  // provided — no country code is assumed, so international callers see the
+  // provided - no country code is assumed, so international callers see the
   // number as the business gives it out.
   supportPhone: '03274606443',
   locale: 'en_US',
@@ -47,7 +53,7 @@ export const SITE = {
   //
   // Empty on purpose. These were placeholder handles that the footer linked to
   // as though they were live, so every icon was a dead end. The footer renders
-  // an icon only for a profile with a URL here — fill one in and it appears.
+  // an icon only for a profile with a URL here - fill one in and it appears.
   socials: {
     facebook: '',
     instagram: '',

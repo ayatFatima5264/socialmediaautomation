@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { MARKETING_NAV, FOOTER_COLUMNS, SITE } from '../../config/site'
+import { COMPANY, MARKETING_NAV, FOOTER_COLUMNS, SITE } from '../../config/site'
 import { trackPageView } from '../../lib/analytics'
 import Logo from '../Logo.jsx'
 import CookieConsent from './CookieConsent.jsx'
@@ -219,7 +219,7 @@ function PublicFooter() {
         <div>
           <Brand />
           <p className="mt-3 max-w-xs text-sm leading-relaxed text-muted">
-            Create, plan and publish your social content from one place —
+            Create, plan and publish your social content from one place -
             across Instagram, Facebook, LinkedIn, X, Threads and Pinterest.
           </p>
         </div>
@@ -239,10 +239,23 @@ function PublicFooter() {
         ))}
       </div>
       <div className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col-reverse items-center justify-between gap-4 px-4 py-6 md:flex-row md:px-6">
-          <p className="text-xs text-muted">
-            © 2026 {SITE.name}. All rights reserved.
-          </p>
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 text-center md:flex-row md:items-start md:text-left md:px-6">
+          <div className="space-y-1">
+            <p className="text-xs text-muted">
+              &copy; 2026 {SITE.name}. All rights reserved.
+            </p>
+            <p className="text-xs text-muted">
+              Xelobot is a product of {COMPANY.legalName}.{' '}
+              <a
+                href={COMPANY.website}
+                className="underline decoration-line underline-offset-2 transition hover:text-accent"
+                target="_blank"
+                rel="noreferrer"
+              >
+                About Wyndcore Technologies
+              </a>
+            </p>
+          </div>
           <SocialIcons />
         </div>
       </div>

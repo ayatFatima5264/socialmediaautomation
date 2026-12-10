@@ -4,7 +4,7 @@ import { Container, PageHero, Section } from './_ui.jsx'
 import Seo from '../../components/Seo.jsx'
 import Icon from '../../components/marketing/Icon.jsx'
 import { api, ApiError } from '../../lib/api'
-import { SITE } from '../../config/site'
+import { COMPANY, SITE } from '../../config/site'
 
 // ---------------------------------------------------------------------------
 // Contact.
@@ -119,6 +119,21 @@ export default function Contact() {
                   </span>
                 </a>
               )}
+            </div>
+
+            <div className="mt-4 rounded-xl border border-line bg-surface p-5 text-sm">
+              <div className="font-semibold text-body">Company details</div>
+              <p className="mt-2 leading-relaxed text-muted">
+                Xelobot is a product of {COMPANY.legalName}.
+              </p>
+              <a
+                href={COMPANY.website}
+                className="mt-2 inline-flex link-accent font-medium"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {COMPANY.website}
+              </a>
             </div>
 
             <h2 className="mt-10 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
