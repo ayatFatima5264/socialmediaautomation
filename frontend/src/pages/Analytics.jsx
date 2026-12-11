@@ -4,8 +4,33 @@ import { api } from '../lib/api'
 import PlatformIcon from '../components/PlatformIcon.jsx'
 import { formatRelative } from '../lib/datetime'
 
-const METRICS = ['impressions', 'reach', 'views', 'engagements', 'likes', 'comments', 'shares', 'clicks', 'saves', 'outbound_clicks', 'followers_count']
-const label = (key) => key.replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+const METRICS = [
+  'views',
+  'reach',
+  'page_media_view',
+  'page_total_media_view_unique',
+  'page_post_engagements',
+  'page_daily_follows_unique',
+  'page_follows',
+  'impressions',
+  'engagements',
+  'likes',
+  'comments',
+  'shares',
+  'clicks',
+  'saves',
+  'outbound_clicks',
+  'followers_count',
+]
+const LABELS = {
+  page_media_view: 'Media Views',
+  page_total_media_view_unique: 'Unique Media Viewers',
+  page_post_engagements: 'Post Engagements',
+  page_daily_follows_unique: 'New Follows',
+  page_follows: 'Followers',
+  followers_count: 'Followers',
+}
+const label = (key) => LABELS[key] || key.replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
 
 export default function Analytics() {
   const [days, setDays] = useState(30)

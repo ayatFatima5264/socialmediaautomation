@@ -29,18 +29,18 @@ logger = logging.getLogger(__name__)
 #: platform returns nothing, so "unavailable" is specific rather than generic.
 REQUESTED_METRICS: dict[str, list[str]] = {
     "facebook": [
-        "page_impressions",
-        "page_impressions_unique",
+        "page_media_view",
+        "page_total_media_view_unique",
         "page_post_engagements",
-        "page_fans",
+        "page_daily_follows_unique",
+        "page_follows",
         "likes",
         "comments",
         "shares",
     ],
     "instagram": [
-        "impressions",
+        "views",
         "reach",
-        "profile_views",
         "followers_count",
         "media_count",
         "likes",
@@ -76,9 +76,9 @@ REQUESTED_METRICS: dict[str, list[str]] = {
 #: Metrics that can be summed over a window. Gauge metrics (followers) must not
 #: be summed, or a 30-day total would read as 30x the audience.
 ADDITIVE_METRICS: set[str] = {
-    "page_impressions",
-    "page_impressions_unique",
+    "page_media_view",
     "page_post_engagements",
+    "page_daily_follows_unique",
     "impressions",
     "profile_views",
     "views",
@@ -104,12 +104,15 @@ ADDITIVE_METRICS: set[str] = {
 }
 
 #: Metrics that are a snapshot at one moment, not a count over the window.
-# Daily reach is also kept as a latest reading: adding daily unique reach would
-# count the same audience member again on every day they saw a post.
+# Daily reach/unique-viewer metrics are kept as latest readings: adding daily
+# unique values would count the same audience member again on each day.
 GAUGE_METRICS: set[str] = {
+    "reach",
     "followers_count",
     "fan_count",
     "page_fans",
+    "page_follows",
+    "page_total_media_view_unique",
     "media_count",
     "tweet_count",
     "following_count",
@@ -223,6 +226,37 @@ def _num(value: Any) -> float | int | None:
     return None
 
 
+def _merge_daily_metric(
+    by_day: dict[date, dict[str, float | int]], day: date, metric: str, value: Any
+) -> None:
+    number = _num(value)
+    if number is None:
+        return
+    by_day.setdefault(day, {})[metric] = number
+
+
+def _parse_insights_series(data: dict, *, default_day: date) -> dict[date, dict[str, float | int]]:
+    by_day: dict[date, dict[str, float | int]] = {}
+    for series in data.get("data") or []:
+        name = series.get("name")
+        if not name:
+            continue
+        values = series.get("values")
+        if isinstance(values, list) and values:
+            for value in values:
+                if not isinstance(value, dict):
+                    continue
+                day = _day_from_iso(value.get("end_time")) or default_day
+                _merge_daily_metric(by_day, day, name, value.get("value"))
+            continue
+        total_value = series.get("total_value")
+        if isinstance(total_value, dict):
+            # Some metrics (e.g. IG views) return a total over the window rather
+            # than a daily time series. Keep the real total as the latest reading.
+            _merge_daily_metric(by_day, default_day, name, total_value.get("value"))
+    return by_day
+
+
 def _graph_base() -> str:
     return f"https://graph.facebook.com/{settings.meta_graph_version}"
 
@@ -233,7 +267,7 @@ def _graph_base() -> str:
 async def fetch_facebook(account: SocialAccount, days: int) -> AnalyticsFetch:
     unavailable: list[Unavailable] = []
     result = AnalyticsFetch(platform="facebook", unavailable=unavailable)
-    since, until, since_ts, until_ts = _day_bounds(days)
+    _since, _until, since_ts, until_ts = _day_bounds(days)
     token = account.access_token
     base = _graph_base()
 
@@ -247,59 +281,64 @@ async def fetch_facebook(account: SocialAccount, days: int) -> AnalyticsFetch:
                 params={"fields": "id,name,access_token", "access_token": token, "limit": 100},
             )
             if pages and pages.get("data"):
-                page = pages["data"][0]
-                page_id = str(page.get("id") or page_id)
-                page_token = page.get("access_token") or token
+                page = _pick_page(pages.get("data") or [], page_id)
+                if page:
+                    page_id = str(page.get("id") or page_id)
+                    page_token = page.get("access_token") or token
             elif err:
                 unavailable.append(Unavailable("page", f"could not resolve a Page: {err}"))
         except Exception as exc:  # noqa: BLE001 - reported, never swallowed silently
             logger.warning("facebook analytics page lookup failed: %s", exc)
 
-        # Account gauge metrics (fans / followers).
+        # Account gauge metrics. followers_count is the current field; fan_count
+        # is kept as a fallback for older Pages/tokens.
         profile, err = await _get_json(
             client,
             f"{base}/{page_id}",
-            params={"fields": "fan_count,followers_count", "access_token": page_token},
+            params={"fields": "followers_count,fan_count,name", "access_token": page_token},
         )
         if profile:
             latest = DailyMetrics(day=_today())
-            for key in ("fan_count", "followers_count"):
-                value = _num(profile.get(key))
-                if value is not None:
-                    latest.metrics["page_fans" if key == "fan_count" else key] = value
+            followers = _num(profile.get("followers_count"))
+            fans = _num(profile.get("fan_count"))
+            if followers is not None:
+                latest.metrics["page_follows"] = followers
+            elif fans is not None:
+                latest.metrics["page_follows"] = fans
             if latest.metrics:
                 result.daily.append(latest)
         elif err:
-            unavailable.append(Unavailable("page_fans", err))
+            unavailable.append(Unavailable("page_follows", err))
 
-        # Daily Page insights.
-        insights, err = await _get_json(
-            client,
-            f"{base}/{page_id}/insights",
-            params={
-                "metric": "page_impressions,page_impressions_unique,page_post_engagements",
-                "period": "day",
-                "since": since_ts,
-                "until": until_ts,
-                "access_token": page_token,
-            },
+        # Daily Page insights. Request metrics independently so one invalid or
+        # unauthorized metric does not fail the whole card.
+        by_day: dict[date, dict[str, float | int]] = {}
+        insight_metrics = (
+            "page_media_view",
+            "page_post_engagements",
+            "page_daily_follows_unique",
+            "page_total_media_view_unique",
         )
-        if insights:
-            by_day: dict[date, dict[str, float | int]] = {}
-            for series in insights.get("data") or []:
-                name = series.get("name")
-                if not name:
-                    continue
-                for value in series.get("values") or []:
-                    day = _day_from_iso(value.get("end_time"))
-                    number = _num(value.get("value"))
-                    if day is None or number is None:
-                        continue
-                    by_day.setdefault(day, {})[name] = number
-            for day, metrics in sorted(by_day.items()):
-                result.daily.append(DailyMetrics(day=day, metrics=metrics))
-        elif err:
-            unavailable.append(Unavailable("page_impressions", err))
+        for metric in insight_metrics:
+            insights, err = await _get_json(
+                client,
+                f"{base}/{page_id}/insights",
+                params={
+                    "metric": metric,
+                    "period": "day",
+                    "since": since_ts,
+                    "until": until_ts,
+                    "access_token": page_token,
+                },
+            )
+            if insights:
+                for day, metrics in _parse_insights_series(insights, default_day=_today()).items():
+                    by_day.setdefault(day, {}).update(metrics)
+            elif err:
+                unavailable.append(Unavailable(metric, err))
+
+        for day, metrics in sorted(by_day.items()):
+            result.daily.append(DailyMetrics(day=day, metrics=metrics))
 
         # Per-post metrics for posts published from this app.
         posts, err = await _get_json(
@@ -341,6 +380,16 @@ async def fetch_facebook(account: SocialAccount, days: int) -> AnalyticsFetch:
     return result
 
 
+def _pick_page(pages: list[dict], preferred_id: str | None) -> dict | None:
+    if not pages:
+        return None
+    preferred = str(preferred_id) if preferred_id else None
+    for page in pages:
+        if preferred and str(page.get("id") or "") == preferred:
+            return page
+    return pages[0]
+
+
 # ---------------------------------------------------------------------------
 # Instagram
 # ---------------------------------------------------------------------------
@@ -372,15 +421,44 @@ async def fetch_instagram(account: SocialAccount, days: int) -> AnalyticsFetch:
         elif err:
             unavailable.append(Unavailable("followers_count", err))
 
-        # Account insights. `impressions` was retired on newer Graph versions;
-        # try it, then try the current `views` metric, so a version change
-        # degrades to a partial result instead of an empty one.
-        for metric_set in ("impressions,reach,profile_views", "views,reach"):
+        # Account insights. `impressions` was deprecated for IG account insights
+        # (v22+ / 2025-04-21). Prefer `views` and only fall back to legacy
+        # impressions when `views` is not available on this Graph version.
+        by_day: dict[date, dict[str, float | int]] = {}
+        for metric in ("views", "reach"):
+            params = {
+                "metric": metric,
+                "period": "day",
+                "since": since_ts,
+                "until": until_ts,
+                "access_token": token,
+            }
+            if metric == "views":
+                # Views uses total_value on account insights; metric_type is
+                # ignored by endpoints that do not support it, but we retry
+                # without it below for compatibility.
+                insights, err = await _get_json(
+                    client,
+                    f"{base}/{ig_id}/insights",
+                    params={**params, "metric_type": "total_value"},
+                )
+                if err and "metric_type" in err.lower():
+                    insights, err = await _get_json(client, f"{base}/{ig_id}/insights", params=params)
+            else:
+                insights, err = await _get_json(client, f"{base}/{ig_id}/insights", params=params)
+            if insights:
+                for day, metrics in _parse_insights_series(insights, default_day=_today()).items():
+                    by_day.setdefault(day, {}).update(metrics)
+            elif err:
+                unavailable.append(Unavailable(metric, err))
+
+        # Legacy fallback only when the modern view metric is unavailable.
+        if not any("views" in metrics for metrics in by_day.values()):
             insights, err = await _get_json(
                 client,
                 f"{base}/{ig_id}/insights",
                 params={
-                    "metric": metric_set,
+                    "metric": "impressions",
                     "period": "day",
                     "since": since_ts,
                     "until": until_ts,
@@ -388,22 +466,14 @@ async def fetch_instagram(account: SocialAccount, days: int) -> AnalyticsFetch:
                 },
             )
             if insights:
-                by_day: dict[date, dict[str, float | int]] = {}
-                for series in insights.get("data") or []:
-                    name = series.get("name")
-                    if not name:
-                        continue
-                    for value in series.get("values") or []:
-                        day = _day_from_iso(value.get("end_time"))
-                        number = _num(value.get("value"))
-                        if day is None or number is None:
-                            continue
-                        by_day.setdefault(day, {})[name] = number
-                for day, metrics in sorted(by_day.items()):
-                    result.daily.append(DailyMetrics(day=day, metrics=metrics))
-                break
-            if err and metric_set.startswith("views"):
-                unavailable.append(Unavailable("impressions", err))
+                for day, metrics in _parse_insights_series(insights, default_day=_today()).items():
+                    by_day.setdefault(day, {}).update(metrics)
+                result.unavailable[:] = [u for u in result.unavailable if u.metric != "views"]
+            elif err and any(u.metric == "views" for u in result.unavailable):
+                result.unavailable.append(Unavailable("impressions", err))
+
+        for day, metrics in sorted(by_day.items()):
+            result.daily.append(DailyMetrics(day=day, metrics=metrics))
 
         media, err = await _get_json(
             client,

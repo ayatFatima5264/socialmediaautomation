@@ -29,6 +29,7 @@ from app.services.analytics.providers import (
     ADDITIVE_METRICS,
     GAUGE_METRICS,
     AnalyticsFetch,
+    DailyMetrics,
     fetch_facebook,
     fetch_instagram,
     fetch_linkedin,
@@ -85,23 +86,38 @@ def _is_fresh(db: Session, account_id: int) -> bool:
 
 
 def _save_daily(db: Session, account: SocialAccount, fetch: AnalyticsFetch) -> int:
-    count = 0
+    merged: dict[date, DailyMetrics] = {}
     for point in fetch.daily:
         if not point.metrics:
             continue
+        existing = merged.get(point.day)
+        if existing is None:
+            merged[point.day] = DailyMetrics(
+                day=point.day,
+                metrics=dict(point.metrics),
+                unavailable=list(point.unavailable or []),
+            )
+            continue
+        existing.metrics.update(point.metrics)
+        for item in point.unavailable or []:
+            if item not in existing.unavailable:
+                existing.unavailable.append(item)
+
+    count = 0
+    for day, point in sorted(merged.items()):
         row = db.scalar(
             select(AnalyticsAccountDaily).where(
                 AnalyticsAccountDaily.social_account_id == account.id,
-                AnalyticsAccountDaily.day == point.day,
+                AnalyticsAccountDaily.day == day,
             )
         )
-        unavailable = [u.as_dict() for u in point.unavailable or fetch.unavailable]
+        unavailable = [u.as_dict() for u in (point.unavailable or fetch.unavailable)]
         if row is None:
             row = AnalyticsAccountDaily(
                 user_id=account.user_id,
                 social_account_id=account.id,
                 platform=account.platform,
-                day=point.day,
+                day=day,
             )
             db.add(row)
         row.metrics = dict(point.metrics)
