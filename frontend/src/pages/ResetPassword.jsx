@@ -34,10 +34,10 @@ export default function ResetPassword() {
     return (
       <AuthShell title="Reset password" subtitle="Set a new password">
         <div className="space-y-4">
-          <div className="rounded-xl border border-line bg-inset p-4 text-sm">
+          <div className="rounded-2xl border border-line bg-inset p-4 text-sm leading-relaxed text-muted">
             This reset link is missing or invalid. Please request a new one.
           </div>
-          <Link to="/forgot-password" className="btn btn-primary w-full">Request a new link</Link>
+          <Link to="/forgot-password" className="btn btn-primary w-full py-2.5">Request a new link</Link>
         </div>
       </AuthShell>
     )
@@ -45,7 +45,7 @@ export default function ResetPassword() {
 
   return (
     <AuthShell title="Reset password" subtitle="Set a new password for your account">
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-5">
         <div>
           <label className="label">New password</label>
           <PasswordField value={password} onChange={(e) => setPassword(e.target.value)}
@@ -56,12 +56,12 @@ export default function ResetPassword() {
           <PasswordField value={confirm} onChange={(e) => setConfirm(e.target.value)}
             placeholder="Re-enter password" autoComplete="new-password" />
         </div>
-        <button className="btn btn-primary w-full" disabled={busy} aria-busy={busy}>
+        <button className="btn btn-primary w-full py-2.5" disabled={busy} aria-busy={busy}>
           {busy && <Spinner />}
           {busy ? 'Resetting…' : 'Reset password'}
         </button>
       </form>
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-7 text-center text-sm text-muted">
         <Link to="/login" className="font-semibold link-accent">Back to sign in</Link>
       </p>
     </AuthShell>

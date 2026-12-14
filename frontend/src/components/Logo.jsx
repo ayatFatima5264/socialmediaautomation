@@ -20,7 +20,7 @@ export default function Logo({ size = 36, className = '', alt = 'Xelobot' }) {
       height={size}
       alt={alt}
       className={className}
-      style={{ height: size, width: 'auto', maxWidth: 'none' }}
+      style={{ height: size, width: 'auto', maxWidth: '100%' }}
       // It is the only branding on the loader and the auth screen, so it keeps a
       // real alt rather than being hidden from screen readers.
       decoding="async"

@@ -36,28 +36,29 @@ export default function Register() {
 
   return (
     <AuthShell title="Create your account" subtitle="Start generating AI posts in minutes">
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-5">
         <div>
           <label className="label">Full name</label>
           <input className="input" value={fullName} onChange={(e) => setFullName(e.target.value)}
-            placeholder="Ada Lovelace" />
+            placeholder="Ada Lovelace" autoComplete="name" />
         </div>
         <div>
           <label className="label">Email</label>
           <input className="input" type="email" required value={email}
-            onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />
+            onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" autoComplete="email" />
         </div>
         <div>
           <label className="label">Password</label>
           <PasswordField value={password} onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 8 characters" autoComplete="new-password" />
+          <p className="mt-2 text-xs text-muted">Use at least 8 characters.</p>
         </div>
-        <button className="btn btn-primary w-full" disabled={busy} aria-busy={busy}>
+        <button className="btn btn-primary w-full py-2.5" disabled={busy} aria-busy={busy}>
           {busy && <Spinner />}
           {busy ? 'Creating…' : 'Create account'}
         </button>
       </form>
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-7 text-center text-sm text-muted">
         Already have an account?{' '}
         <Link to="/login" className="font-semibold link-accent">
           Sign in

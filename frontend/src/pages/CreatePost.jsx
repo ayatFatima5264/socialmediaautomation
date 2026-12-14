@@ -60,6 +60,64 @@ const LANGUAGE_OPTIONS = ['English', 'Spanish', 'French', 'German', 'Arabic', 'H
 // Content types + platform-capability rules live in lib/contentTypes.js,
 // shared with the AI Generator.
 
+function toUnicodeStyled(text, { bold = false, italic = false } = {}) {
+  if (!text) return text
+  const out = []
+  for (const ch of text) {
+    const cp = ch.codePointAt(0)
+    let mapped = null
+    if (bold && italic) {
+      if (cp >= 65 && cp <= 90) mapped = 0x1d63c + (cp - 65)
+      else if (cp >= 97 && cp <= 122) mapped = 0x1d656 + (cp - 97)
+    } else if (bold) {
+      if (cp >= 65 && cp <= 90) mapped = 0x1d400 + (cp - 65)
+      else if (cp >= 97 && cp <= 122) mapped = 0x1d41a + (cp - 97)
+      else if (cp >= 48 && cp <= 57) mapped = 0x1d7ce + (cp - 48)
+    } else if (italic) {
+      if (cp >= 65 && cp <= 90) mapped = 0x1d434 + (cp - 65)
+      else if (cp >= 97 && cp <= 122) mapped = 0x1d44e + (cp - 97)
+    }
+    out.push(mapped != null ? String.fromCodePoint(mapped) : ch)
+  }
+  return out.join('')
+}
+
+function normalizeEditorText(text) {
+  return (text || '').replace(/\r\n/g, '\n').replace(/\u00a0/g, ' ')
+}
+
+function countChars(text) {
+  return Array.from(text || '').length
+}
+
+function serializeEditorNode(node, style = { bold: false, italic: false }) {
+  if (!node) return ''
+  if (node.nodeType === Node.TEXT_NODE) {
+    return toUnicodeStyled(normalizeEditorText(node.nodeValue || ''), style)
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return ''
+
+  const tag = node.tagName.toLowerCase()
+  if (tag === 'br') return '\n'
+  const nextStyle = {
+    bold: style.bold || tag === 'b' || tag === 'strong' || Number(node.style?.fontWeight) >= 600 || node.style?.fontWeight === 'bold',
+    italic: style.italic || tag === 'i' || tag === 'em' || node.style?.fontStyle === 'italic',
+  }
+
+  let out = ''
+  for (const child of Array.from(node.childNodes)) out += serializeEditorNode(child, nextStyle)
+
+  if ((tag === 'div' || tag === 'p' || tag === 'li') && node.nextSibling) out += '\n'
+  return out
+}
+
+function serializeCaptionFromEditor(el) {
+  if (!el) return ''
+  const raw = Array.from(el.childNodes).map((n) => serializeEditorNode(n)).join('')
+  // Keep user-typed characters intact; toolbar no longer inserts markdown markers.
+  return raw.replace(/\n{3,}/g, '\n\n').trimEnd()
+}
+
 function minLocal() {
   const d = new Date(Date.now() + 60_000)
   d.setSeconds(0, 0)
@@ -82,6 +140,10 @@ export default function CreatePost() {
   const [content, setContent] = useState('')
   const [media, setMedia] = useState([]) // {id, url, type, name}
   const [link, setLink] = useState('')
+
+  // LinkedIn destination (personal profile or a Company Page). Never auto-select
+  // a Company Page; publishing requires an explicit, identified destination.
+  const [linkedinDest, setLinkedinDest] = useState({ status: 'idle', data: null, error: null, selected: 'personal' })
   const [hashtags, setHashtags] = useState([])
   const [hashtagDraft, setHashtagDraft] = useState('')
   const [location, setLocation] = useState('')
@@ -96,9 +158,11 @@ export default function CreatePost() {
   const [result, setResult] = useState(null) // success summary
   const [activeTab, setActiveTab] = useState('instagram')
 
-  const textRef = useRef(null)
+  const editorRef = useRef(null)
   const fileRef = useRef(null)
   const [emojiOpen, setEmojiOpen] = useState(false)
+  const [editorEmpty, setEditorEmpty] = useState(true)
+  const [activeFormats, setActiveFormats] = useState({ bold: false, italic: false })
 
   // ---- Seeded from AI Ads Studio ------------------------------------------
   // "Use in Post" on a campaign asset navigates here carrying that asset. The
@@ -109,7 +173,7 @@ export default function CreatePost() {
     const seed = routerLocation.state?.prefill
     if (!seed) return
 
-    if (seed.content) setContent(seed.content)
+    if (seed.content) setEditorText(seed.content)
     if (seed.url) {
       setMedia((m) =>
         m.some((x) => x.id === seed.url)
@@ -147,6 +211,63 @@ export default function CreatePost() {
   useEffect(() => {
     if (selected.length && !selected.includes(activeTab)) setActiveTab(selected[0])
   }, [selected, activeTab])
+
+  function syncEditorState() {
+    const el = editorRef.current
+    if (!el) return
+    const next = serializeCaptionFromEditor(el)
+    setEditorEmpty(next.trim().length === 0)
+    setContent(next)
+    try {
+      setActiveFormats({
+        bold: !!document.queryCommandState('bold'),
+        italic: !!document.queryCommandState('italic'),
+      })
+    } catch {
+      // queryCommandState can throw in some environments; keep UI usable.
+    }
+  }
+
+  function focusEditor() {
+    const el = editorRef.current
+    if (!el) return
+    el.focus()
+  }
+
+  function setEditorText(text) {
+    const el = editorRef.current
+    const normalized = (text || '').replace(/\r\n/g, '\n')
+    if (el) {
+      el.textContent = normalized
+      // keep caret at end after programmatic updates
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      range.collapse(false)
+      const sel = window.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(range)
+    }
+    setContent(normalized)
+    setEditorEmpty(normalized.trim().length === 0)
+  }
+
+  function insertPlainTextAtCursor(text) {
+    focusEditor()
+    const sel = window.getSelection()
+    if (!sel || sel.rangeCount === 0) {
+      setEditorText((editorRef.current?.innerText || '') + text)
+      return
+    }
+    const range = sel.getRangeAt(0)
+    range.deleteContents()
+    const node = document.createTextNode(text)
+    range.insertNode(node)
+    range.setStartAfter(node)
+    range.collapse(true)
+    sel.removeAllRanges()
+    sel.addRange(range)
+    syncEditorState()
+  }
 
   // Revoke object URLs when media is removed / on unmount.
   useEffect(() => {
@@ -202,45 +323,46 @@ export default function CreatePost() {
     setContentType('article')
   }
 
-  // --- text editor helpers --------------------------------------------------
-  function applyToSelection(transform, { block = false } = {}) {
-    const el = textRef.current
-    if (!el) return
-    const start = el.selectionStart
-    const end = el.selectionEnd
-    const before = content.slice(0, start)
-    const sel = content.slice(start, end)
-    const after = content.slice(end)
-    const next = transform(sel || '')
-    const updated = before + next + after
-    setContent(updated)
-    requestAnimationFrame(() => {
-      el.focus()
-      const caret = before.length + next.length
-      el.setSelectionRange(caret, caret)
-    })
-    void block
+  // --- rich text editor helpers --------------------------------------------
+  function runEditorCommand(command, value = null) {
+    focusEditor()
+    try {
+      document.execCommand('styleWithCSS', false, false)
+    } catch {
+      // ignore; not supported everywhere
+    }
+    document.execCommand(command, false, value)
+    syncEditorState()
   }
 
-  function insertAtCursor(text) {
-    applyToSelection((sel) => sel + text)
+  function toggleBold() {
+    runEditorCommand('bold')
   }
 
-  function wrap(marker) {
-    applyToSelection((sel) => `${marker}${sel || 'text'}${marker}`)
+  function toggleItalic() {
+    runEditorCommand('italic')
   }
 
   function prefixLines(makePrefix) {
-    applyToSelection((sel) => {
-      const lines = (sel || 'item').split('\n')
-      return lines.map((l, i) => `${makePrefix(i)}${l}`).join('\n')
-    })
+    const el = editorRef.current
+    if (!el) return
+    const raw = serializeCaptionFromEditor(el)
+    const sel = window.getSelection()
+    const selectedText = sel && sel.rangeCount ? sel.toString() : ''
+    const target = selectedText || raw
+    const lines = (target || 'item').split('\n')
+    const nextBlock = lines.map((l, i) => `${makePrefix(i)}${l}`).join('\n')
+    if (selectedText) {
+      insertPlainTextAtCursor(nextBlock)
+    } else {
+      setEditorText(nextBlock)
+    }
   }
 
   function insertLink() {
     const url = window.prompt('Link URL', 'https://')
     if (!url) return
-    applyToSelection((sel) => `${sel || url} (${url})`)
+    insertPlainTextAtCursor(url)
   }
 
   // --- hashtags -------------------------------------------------------------
@@ -309,7 +431,8 @@ export default function CreatePost() {
   function importToEditor(text) {
     const clean = (text || '').trim()
     if (!clean) return
-    setContent((c) => (c.trim() ? `${c.trim()}\n\n${clean}` : clean))
+    const next = content.trim() ? `${content.trim()}\n\n${clean}` : clean
+    setEditorText(next)
     toast.success('Imported into the editor')
     setImportOpen(false)
   }
@@ -349,7 +472,7 @@ export default function CreatePost() {
     try {
       const { result } = await api.assist({ text: content, action, ...opts })
       if (action === 'hashtags') {
-        const tags = result
+        const tags = String(result || '')
           .split(/[\s,]+/)
           .map((t) => t.replace(/^#/, '').trim())
           .filter(Boolean)
@@ -357,11 +480,11 @@ export default function CreatePost() {
         toast.success(`Added ${tags.length} hashtag(s)`)
       } else if (action === 'cta') {
         setAssistUndo(content)
-        setContent((c) => `${c.trim()}\n\n${result.trim()}`)
+        setEditorText(`${content.trim()}\n\n${String(result || '').trim()}`)
         toast.success('CTA added')
       } else {
         setAssistUndo(content)
-        setContent(result)
+        setEditorText(String(result || ''))
         toast.success('Content updated')
       }
     } catch (err) {
@@ -373,12 +496,12 @@ export default function CreatePost() {
 
   function undoAssist() {
     if (assistUndo == null) return
-    setContent(assistUndo)
+    setEditorText(assistUndo)
     setAssistUndo(null)
   }
 
   // --- derived: per-platform warnings --------------------------------------
-  const charCount = content.length
+  const charCount = countChars(content)
   const images = useMemo(() => media.filter((m) => m.type !== 'video'), [media])
   const imageCount = images.length
   // An image is publishable if a platform can fetch it: either it already has a
@@ -448,6 +571,9 @@ export default function CreatePost() {
   function clearAll() {
     media.forEach((m) => URL.revokeObjectURL(m.url))
     setContent('')
+    if (editorRef.current) editorRef.current.innerHTML = ''
+    setEditorEmpty(true)
+    setActiveFormats({ bold: false, italic: false })
     setMedia([])
     setLink('')
     setHashtags([])
@@ -482,15 +608,21 @@ export default function CreatePost() {
     return out
   }
 
-  // Per-platform publishing choices sent with the post. Pinterest is the only
-  // platform that needs any today: the target board and the Pin's destination
-  // link. Everything else sends nothing extra.
+  // Per-platform publishing choices sent with the post.
   function platformOptionsFor(platform) {
-    if (platform !== 'pinterest') return {}
-    const options = {}
-    if (pinterestBoard) options.board_id = pinterestBoard
-    if (link.trim()) options.link = link.trim()
-    return Object.keys(options).length ? { platform_options: options } : {}
+    if (platform === 'pinterest') {
+      const options = {}
+      if (pinterestBoard) options.board_id = pinterestBoard
+      if (link.trim()) options.link = link.trim()
+      return Object.keys(options).length ? { platform_options: options } : {}
+    }
+    if (platform === 'linkedin') {
+      if (linkedinDest.selected && linkedinDest.selected !== 'personal') {
+        return { platform_options: { linkedin: { destination: 'organization', organization_id: linkedinDest.selected } } }
+      }
+      return { platform_options: { linkedin: { destination: 'personal' } } }
+    }
+    return {}
   }
 
   async function submit(asDraft = false) {
@@ -801,13 +933,13 @@ export default function CreatePost() {
             </div>
 
             <div className="relative mb-2 flex flex-wrap items-center gap-1">
-              <ToolBtn onClick={() => wrap('**')} title="Bold">𝐁</ToolBtn>
-              <ToolBtn onClick={() => wrap('*')} title="Italic"><span className="italic">I</span></ToolBtn>
-              <ToolBtn onClick={() => prefixLines(() => '• ')} title="Bullet list">•</ToolBtn>
-              <ToolBtn onClick={() => prefixLines((i) => `${i + 1}. `)} title="Numbered list">1.</ToolBtn>
-              <ToolBtn onClick={() => insertAtCursor('@')} title="Mention">@</ToolBtn>
-              <ToolBtn onClick={insertLink} title="Insert link">🔗</ToolBtn>
-              <ToolBtn onClick={() => setEmojiOpen((o) => !o)} title="Emoji">😊</ToolBtn>
+              <ToolBtn onMouseDown={(e) => { e.preventDefault(); toggleBold() }} active={activeFormats.bold} title="Bold"><span className="font-bold">B</span></ToolBtn>
+              <ToolBtn onMouseDown={(e) => { e.preventDefault(); toggleItalic() }} active={activeFormats.italic} title="Italic"><span className="italic">I</span></ToolBtn>
+              <ToolBtn onMouseDown={(e) => { e.preventDefault(); prefixLines(() => '- ') }} title="Bullet list">-</ToolBtn>
+              <ToolBtn onMouseDown={(e) => { e.preventDefault(); prefixLines((i) => `${i + 1}. `) }} title="Numbered list">1.</ToolBtn>
+              <ToolBtn onMouseDown={(e) => { e.preventDefault(); insertPlainTextAtCursor('@') }} title="Mention">@</ToolBtn>
+              <ToolBtn onMouseDown={(e) => { e.preventDefault(); insertLink() }} title="Insert link">Link</ToolBtn>
+              <ToolBtn onMouseDown={(e) => { e.preventDefault(); setEmojiOpen((o) => !o) }} title="Emoji">:)</ToolBtn>
               {emojiOpen && (
                 <div
                   className="card absolute left-0 top-9 z-10 grid grid-cols-10 gap-1 p-2"
@@ -818,8 +950,9 @@ export default function CreatePost() {
                       key={e}
                       type="button"
                       className="rounded p-1 text-lg hover:bg-inset"
-                      onClick={() => {
-                        insertAtCursor(e)
+                      onMouseDown={(ev) => {
+                        ev.preventDefault()
+                        insertPlainTextAtCursor(e)
                         setEmojiOpen(false)
                       }}
                     >
@@ -830,13 +963,31 @@ export default function CreatePost() {
               )}
             </div>
 
-            <textarea
-              ref={textRef}
-              className="input min-h-40 resize-y"
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Write your caption, or ask Xelobot to draft it."
-            />
+            <div className="relative">
+              {editorEmpty && (
+                <div className="pointer-events-none absolute left-3 top-2.5 text-sm text-muted">
+                  Write your caption, or ask Xelobot to draft it.
+                </div>
+              )}
+              <div
+                ref={editorRef}
+                className="input min-h-40 whitespace-pre-wrap break-words"
+                contentEditable
+                suppressContentEditableWarning
+                role="textbox"
+                aria-multiline="true"
+                aria-label="Caption editor"
+                onInput={syncEditorState}
+                onKeyUp={syncEditorState}
+                onMouseUp={syncEditorState}
+                onBlur={syncEditorState}
+                onPaste={(e) => {
+                  e.preventDefault()
+                  const text = e.clipboardData?.getData('text/plain') ?? ''
+                  insertPlainTextAtCursor(text)
+                }}
+              />
+            </div>
           </section>
 
           {/* Media */}
@@ -1185,13 +1336,17 @@ function AssistMenu({ busy, onRun }) {
   )
 }
 
-function ToolBtn({ onClick, title, children }) {
+function ToolBtn({ onClick, onMouseDown, title, children, active = false }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      onMouseDown={onMouseDown}
       title={title}
-      className="grid h-8 w-8 place-items-center rounded-lg border border-line text-sm hover:bg-inset"
+      aria-pressed={active}
+      className={`grid h-8 min-w-8 place-items-center rounded-lg border px-1 text-sm transition ${
+        active ? 'border-accent bg-accent-soft text-accent' : 'border-line hover:bg-inset'
+      }`}
     >
       {children}
     </button>

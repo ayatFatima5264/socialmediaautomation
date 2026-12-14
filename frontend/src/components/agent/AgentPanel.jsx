@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { api } from '../../lib/api'
 import Logo from '../Logo.jsx'
 
@@ -7,6 +7,8 @@ const EXAMPLE_PROMPTS = [
   'Plan three posts for my business this week',
   'Draft a launch post for every connected platform',
 ]
+
+export const DEFAULT_AGENT_PROMPTS = EXAMPLE_PROMPTS
 
 function Bubble({ role, children }) {
   const mine = role === 'user'
@@ -73,7 +75,7 @@ function ActionCard({ action, onConfirm, onCancel, busy }) {
   )
 }
 
-export default function AgentPanel({ module = 'general', title = 'Xelobot Agent', initialPrompt = '', context = {}, onActionComplete }) {
+const AgentPanel = forwardRef(function AgentPanel({ module = 'general', title = 'Xelobot Agent', initialPrompt = '', context = {}, onActionComplete, showQuickPrompts = true, showComposer = true, showHeader = true, placeholder = 'Tell Xelobot what you want...', className = '' }, ref) {
   const [session, setSession] = useState(null)
   const [messages, setMessages] = useState([])
   const [actions, setActions] = useState([])
@@ -82,6 +84,7 @@ export default function AgentPanel({ module = 'general', title = 'Xelobot Agent'
   const [error, setError] = useState('')
   const [suggested, setSuggested] = useState([])
   const listRef = useRef(null)
+  const inputRef = useRef(null)
 
   useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight }, [messages, busy, actions])
 
@@ -131,6 +134,15 @@ export default function AgentPanel({ module = 'general', title = 'Xelobot Agent'
     } finally { setBusy(false) }
   }
 
+  function prompt(text) {
+    const next = String(text || '').trim()
+    if (!next) return
+    setInput(next)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
+  useImperativeHandle(ref, () => ({ send, prompt, focus: () => inputRef.current?.focus() }))
+
   async function confirm(action) {
     if (!session || !action?.confirmation_token || busy) return
     setBusy(true); setError('')
@@ -162,7 +174,8 @@ export default function AgentPanel({ module = 'general', title = 'Xelobot Agent'
   const latestPending = pendingActions[pendingActions.length - 1]
 
   return (
-    <div className="bg-[#F7F8FC] border border-gray-200 rounded-2xl overflow-hidden flex flex-col min-h-[420px]">
+    <div className={`bg-[#F7F8FC] border border-gray-200 rounded-2xl overflow-hidden flex flex-col min-h-[420px] ${className}`}>
+      {showHeader && (
       <div className="px-4 py-3 border-b border-gray-200 bg-white flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <Logo size={32} className="shrink-0" />
@@ -173,19 +186,22 @@ export default function AgentPanel({ module = 'general', title = 'Xelobot Agent'
         </div>
         <div className="text-xs text-gray-500">{session ? `Session #${session.id}` : 'New session'}</div>
       </div>
+      )}
       <div ref={listRef} className="flex-1 overflow-auto p-4 space-y-3" aria-live="polite" aria-label="Conversation">
         {messages.length === 0 && (
           <div className="text-sm text-gray-600 bg-white border border-dashed border-gray-300 rounded-xl p-4">
             <p className="font-medium text-[#0B1024]">Hi, I’m Xelobot, your AI social media employee. Tell me what you need and I’ll plan, write and design it using your connected accounts and business context.</p>
             <p className="mt-1">I’ll show you a preview and ask before I publish, schedule, delete or change account settings.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {EXAMPLE_PROMPTS.map((prompt) => <button key={prompt} type="button" onClick={() => send(prompt)} disabled={busy} className="rounded-full border border-[#6C3BFF]/20 bg-[#6C3BFF]/5 px-3 py-1.5 text-xs font-medium text-[#6C3BFF] transition hover:bg-[#6C3BFF]/10 disabled:opacity-50">{prompt}</button>)}
-            </div>
+            {showQuickPrompts && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {EXAMPLE_PROMPTS.map((p) => <button key={p} type="button" onClick={() => send(p)} disabled={busy} className="rounded-full border border-[#6C3BFF]/20 bg-[#6C3BFF]/5 px-3 py-1.5 text-xs font-medium text-[#6C3BFF] transition hover:bg-[#6C3BFF]/10 disabled:opacity-50">{p}</button>)}
+              </div>
+            )}
           </div>
         )}
         {messages.map((m) => <Bubble key={m.id} role={m.role}>{m.content}</Bubble>)}
         <ActionCard action={latestPending} onConfirm={confirm} onCancel={cancel} busy={busy} />
-        {busy && <div className="flex items-center gap-2 text-xs text-gray-500" role="status"><span className="h-2 w-2 animate-pulse rounded-full bg-[#2583FF]" />Xelobot is working…</div>}
+        {busy && <div className="flex items-center gap-2 text-xs text-gray-500" role="status"><span className="h-2 w-2 animate-pulse rounded-full bg-[#2583FF]" />Xelobot is working...</div>}
       </div>
       {suggested.length > 0 && (
         <div className="px-4 pb-2 flex flex-wrap gap-2">
@@ -195,10 +211,14 @@ export default function AgentPanel({ module = 'general', title = 'Xelobot Agent'
         </div>
       )}
       {error && <div className="px-4 pb-2 text-xs text-red-600" role="alert">{error}</div>}
-      <div className="p-3 border-t border-gray-200 bg-white flex gap-2">
-        <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} placeholder="Tell Xelobot what you want…" className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#6C3BFF]" />
-        <button onClick={() => send()} disabled={busy || !input.trim()} className="px-4 py-2 rounded-xl bg-[#6C3BFF] text-white text-sm disabled:opacity-50">Send</button>
-      </div>
+      {showComposer && (
+        <div className="p-3 border-t border-gray-200 bg-white flex gap-2">
+          <input ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} placeholder={placeholder} className="flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm outline-none focus:border-[#6C3BFF]" />
+          <button onClick={() => send()} disabled={busy || !input.trim()} className="px-4 py-2 rounded-xl bg-[#6C3BFF] text-white text-sm disabled:opacity-50">Send</button>
+        </div>
+      )}
     </div>
   )
-}
+})
+
+export default AgentPanel
