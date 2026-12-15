@@ -1,14 +1,13 @@
-"""Authentication endpoints: register, login (JWT), current user, email
-verification, and the email-based password reset flow."""
+"""Authentication endpoints: register, login (JWT), current user, and the
+email-based password reset flow."""
 from __future__ import annotations
 
 import logging
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -24,179 +23,38 @@ from app.database import get_db
 from app.models.user import User
 from app.schemas.user import (
     DELETE_CONFIRMATION,
-    ChangeVerificationEmailRequest,
     DeleteAccountRequest,
     ForgotPasswordRequest,
     MessageResponse,
-    ResendVerificationRequest,
     ResetPasswordRequest,
     Token,
     UserCreate,
     UserRead,
     UserUpdate,
-    VerifyEmailRequest,
 )
-from app.services import account_deletion, email_service, verification_service
-from app.services.verification_service import VerificationError
+from app.services import account_deletion, email_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _email_taken(db: Session, email: str) -> bool:
-    return (
-        db.scalar(
-            select(User.id).where(
-                func.lower(User.email)
-                == verification_service.normalize_email(email)
-            )
-        )
-        is not None
-    )
-
-
-def _verification_http_error(exc: VerificationError) -> HTTPException:
-    return HTTPException(
-        status_code=exc.status_code, detail=exc.detail, headers=exc.headers or None
-    )
-
-
-def _delivery_failed() -> HTTPException:
-    return HTTPException(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        detail="We could not send the verification email. Check the SMTP configuration and try again.",
-    )
-
-
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
 def register(data: UserCreate, db: Session = Depends(get_db)) -> User:
-    email = verification_service.normalize_email(data.email)
-    if _email_taken(db, email):
+    exists = db.scalar(select(User).where(User.email == data.email))
+    if exists:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Email already registered",
         )
-
     user = User(
-        email=email,
+        email=data.email,
         full_name=data.full_name,
         hashed_password=hash_password(data.password),
-        email_verified=not settings.email_verification_required,
     )
     db.add(user)
-    db.flush()
-
-    if settings.email_verification_required:
-        code = verification_service.issue_code(db, user)
-        if not email_service.send_verification_otp(user.email, code):
-            db.rollback()
-            raise _delivery_failed()
-
-    try:
-        db.commit()
-    except IntegrityError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email already registered",
-        ) from exc
+    db.commit()
     db.refresh(user)
     return user
-
-
-@router.post("/verify-email", response_model=MessageResponse)
-def verify_email(data: VerifyEmailRequest, db: Session = Depends(get_db)) -> MessageResponse:
-    try:
-        result = verification_service.verify_code(db, data.email, data.otp)
-    except VerificationError as exc:
-        raise _verification_http_error(exc) from exc
-    if result == "already_verified":
-        return MessageResponse(message="Your email is already verified.")
-    return MessageResponse(
-        message="Email verified successfully. You can now sign in to Xelobot."
-    )
-
-
-@router.post("/resend-verification", response_model=MessageResponse)
-def resend_verification(
-    data: ResendVerificationRequest,
-    response: Response,
-    db: Session = Depends(get_db),
-) -> MessageResponse:
-    email = verification_service.normalize_email(data.email)
-    user = verification_service.find_user_by_email(db, email)
-    if user is None or not user.is_active or user.email_verified:
-        return MessageResponse(
-            message="If this email still needs verification, a new code has been sent."
-        )
-
-    try:
-        verification_service.ensure_send_allowed(db, email)
-    except VerificationError as exc:
-        response.headers.update(exc.headers)
-        raise _verification_http_error(exc) from exc
-
-    code = verification_service.issue_code(db, user, email=email)
-    if not email_service.send_verification_otp(user.email, code):
-        db.rollback()
-        raise _delivery_failed()
-
-    db.commit()
-    response.headers["Retry-After"] = str(
-        settings.email_verification_resend_cooldown_seconds
-    )
-    return MessageResponse(message="A new verification code has been sent.")
-
-
-@router.post("/change-verification-email", response_model=MessageResponse)
-def change_verification_email(
-    data: ChangeVerificationEmailRequest,
-    response: Response,
-    db: Session = Depends(get_db),
-) -> MessageResponse:
-    current_email = verification_service.normalize_email(data.current_email)
-    new_email = verification_service.normalize_email(data.new_email)
-    user = verification_service.find_user_by_email(db, current_email)
-    if user is None or not verify_password(data.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-        )
-    if user.email_verified:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This account is already verified.",
-        )
-    if new_email == current_email:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Enter a different email address.",
-        )
-    existing = verification_service.find_user_by_email(db, new_email)
-    if existing is not None and existing.id != user.id:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email already registered",
-        )
-
-    try:
-        verification_service.ensure_send_allowed(db, new_email)
-    except VerificationError as exc:
-        response.headers.update(exc.headers)
-        raise _verification_http_error(exc) from exc
-
-    user.email = new_email
-    user.email_verified = False
-    code = verification_service.issue_code(db, user, email=new_email)
-    if not email_service.send_verification_otp(user.email, code):
-        db.rollback()
-        raise _delivery_failed()
-
-    db.commit()
-    response.headers["Retry-After"] = str(
-        settings.email_verification_resend_cooldown_seconds
-    )
-    return MessageResponse(message="Verification code sent to the new email address.")
 
 
 @router.post("/login", response_model=Token)
@@ -205,8 +63,7 @@ def login(
     db: Session = Depends(get_db),
 ) -> Token:
     """OAuth2 password flow. `username` field is the user's email."""
-    email = verification_service.normalize_email(form.username)
-    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    user = db.scalar(select(User).where(User.email == form.username))
     if not user or not verify_password(form.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -216,11 +73,6 @@ def login(
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Inactive account"
-        )
-    if settings.email_verification_required and not user.email_verified:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Please verify your email before signing in.",
         )
     return Token(access_token=create_access_token(user.id))
 
@@ -293,14 +145,13 @@ def forgot_password(
     Always returns the same generic message so the endpoint can't be used to
     discover which emails are registered (no user enumeration).
     """
-    email = verification_service.normalize_email(data.email)
-    user = db.scalar(select(User).where(func.lower(User.email) == email))
+    user = db.scalar(select(User).where(User.email == data.email))
     if user and user.is_active:
         token = create_reset_token(user.id)
         reset_link = f"{settings.frontend_url.rstrip('/')}/reset-password?token={token}"
         email_service.send_password_reset(user.email, reset_link)
     else:
-        logger.info("Password reset requested for unknown/inactive email: %s", email)
+        logger.info("Password reset requested for unknown/inactive email: %s", data.email)
     return MessageResponse(
         message="If an account exists for that email, we've sent password reset instructions."
     )

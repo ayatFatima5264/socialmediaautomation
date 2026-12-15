@@ -38,7 +38,6 @@ from app.models.billing import BillingEvent, BillingUsage, Subscription
 from app.models.business_profile import BusinessProfile
 from app.models.campaign_asset import CampaignAsset
 from app.models.content_plan import ContentPlan, PlannerSettings
-from app.models.email_verification import EmailVerificationOTP
 from app.models.media_asset import MediaAsset
 from app.models.music_track import MusicTrack
 from app.models.pending_connection import PendingConnection
@@ -84,7 +83,6 @@ _USER_OWNED = (
     ContentPlan,
     PlannerSettings,
     BusinessProfile,
-    EmailVerificationOTP,
     MediaAsset,
     PendingConnection,
     # ---- Analytics / billing / autopilot ---------------------------------

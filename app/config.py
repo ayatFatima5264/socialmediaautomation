@@ -282,11 +282,6 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24  # 1 day
     # How long a password-reset link stays valid.
     password_reset_expire_minutes: int = 30
-    email_verification_required: bool = True
-    email_verification_expire_minutes: int = 10
-    email_verification_resend_cooldown_seconds: int = 60
-    email_verification_max_attempts: int = 5
-    email_verification_max_requests_per_hour: int = 5
 
     # ---- OAuth token encryption at rest ----------------------------------
     # Fernet key(s) protecting the access/refresh tokens in `social_accounts`.
@@ -298,11 +293,12 @@ class Settings(BaseSettings):
     # which keeps a deploy that has not set it yet from losing every connection.
     token_encryption_key: str | None = None
 
-    # ---- Email (SMTP) — verification, password reset & transactional mail --
+    # ---- Email (SMTP) — password reset & transactional mail --------------
     # Set these to enable outbound email. Works with any SMTP provider
     # (Gmail app password, SendGrid, Mailgun, Resend SMTP, Amazon SES, ...).
     # Port 465 = implicit SSL; any other port (587) uses STARTTLS.
-    # When unset, verification signup and reset delivery are skipped.
+    # When unset, reset emails are skipped and the reset link is logged instead
+    # (so the flow is still testable in development).
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str | None = None

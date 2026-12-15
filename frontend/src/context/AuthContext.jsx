@@ -47,7 +47,8 @@ export function AuthProvider({ children }) {
   }
 
   async function register(email, password, fullName) {
-    return api.register({ email, password, full_name: fullName || null })
+    await api.register({ email, password, full_name: fullName || null })
+    await login(email, password)
   }
 
   function logout() {

@@ -1,4 +1,4 @@
-"""Outbound email via SMTP (verification, password reset & transactional mail).
+"""Outbound email via SMTP (password reset & other transactional mail).
 
 Works with any SMTP provider (Gmail app password, SendGrid, Mailgun, Resend
 SMTP, Amazon SES, …) — configure SMTP_* in the environment. When SMTP is not
@@ -96,33 +96,6 @@ def send_password_reset(to: str, reset_link: str) -> bool:
         # Dev fallback: make the link discoverable in the server logs.
         logger.info("Password reset link for %s: %s", to, reset_link)
     return sent
-
-
-def send_verification_otp(to: str, otp: str) -> bool:
-    subject = "Verify your Xelobot email"
-    expires = settings.email_verification_expire_minutes
-    logo_url = f"{settings.frontend_url.rstrip('/')}/xelobot-logo.png"
-    text = (
-        "Welcome to Xelobot!\n\n"
-        f"Your email verification code is {otp}.\n\n"
-        f"This code expires in {expires} minutes.\n\n"
-        "If you did not request this account, you can safely ignore this email."
-    )
-    html = f"""\
-<div style="margin:0;padding:24px 12px;background:#f6f7fc;font-family:system-ui,Segoe UI,Arial,sans-serif">
-  <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #e7e9f2;border-radius:18px;padding:32px">
-    <img src="{logo_url}" alt="Xelobot" width="150" style="display:block;height:auto;max-width:150px;margin:0 0 24px">
-    <p style="margin:0 0 10px;color:#6c3bff;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase">Email verification</p>
-    <h1 style="margin:0 0 12px;color:#0b1024;font-size:26px;line-height:1.2">Verify your email address</h1>
-    <p style="margin:0 0 24px;color:#475569;font-size:15px;line-height:1.6">Use the code below to finish creating your Xelobot account.</p>
-    <div style="margin:0 0 22px;padding:22px 16px;border:1px solid #ddd6fe;border-radius:14px;background:#f5f3ff;text-align:center">
-      <div style="color:#0b1024;font-size:36px;font-weight:700;letter-spacing:.28em;line-height:1.2">{otp}</div>
-    </div>
-    <p style="margin:0 0 8px;color:#475569;font-size:14px;line-height:1.6">This code expires in <strong>{expires} minutes</strong>. Enter it on the verification page to activate your account.</p>
-    <p style="margin:0;color:#64748b;font-size:13px;line-height:1.6">If you did not request this account, you can safely ignore this email. No account will be activated without this code.</p>
-  </div>
-</div>"""
-    return send_email(to, subject, text, html)
 
 
 def contact_recipient() -> str | None:

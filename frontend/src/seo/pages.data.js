@@ -156,7 +156,6 @@ export const PRIVATE_PAGE_TITLES = {
   '/register': 'Create Account',
   '/forgot-password': 'Reset Your Password',
   '/reset-password': 'Choose a New Password',
-  '/verify-email': 'Verify Your Email',
   // AI Ads Studio's own pages are titled by adsRouteTitle() below, since its
   // tool routes are generated from a registry and its campaign routes carry ids.
   // Video Studio does the same through videoRouteTitle(), for the same reason.
@@ -195,7 +194,6 @@ export const PRIVATE_ROUTES = [
   '/register',
   '/forgot-password',
   '/reset-password',
-  '/verify-email',
 ]
 
 /**

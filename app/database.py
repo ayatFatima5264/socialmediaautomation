@@ -190,7 +190,6 @@ _ADDED_COLUMNS: dict[str, dict[str, str]] = {
     "users": {
         "onboarding_completed": "BOOLEAN",
         "timezone": "VARCHAR(64) DEFAULT 'UTC'",
-        "email_verified": "BOOLEAN DEFAULT FALSE",
     },
     # Content Planner fields — added to the existing posts table.
     "posts": {
@@ -257,9 +256,6 @@ def _run_lightweight_migrations() -> None:
                         text("UPDATE users SET onboarding_completed = TRUE")
                     )
                     logger.info("Marked existing users as onboarding-completed")
-                if table == "users" and name == "email_verified":
-                    conn.execute(text("UPDATE users SET email_verified = TRUE"))
-                    logger.info("Marked existing users as email-verified")
 
 
 def encrypt_existing_tokens() -> None:

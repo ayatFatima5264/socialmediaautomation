@@ -206,11 +206,6 @@ export const api = {
     request('/auth/forgot-password', { method: 'POST', body: { email }, auth: false }),
   resetPassword: (token, password) =>
     request('/auth/reset-password', { method: 'POST', body: { token, password }, auth: false }),
-  verifyEmail: (body) => request('/auth/verify-email', { method: 'POST', body, auth: false }),
-  resendVerification: (email) =>
-    request('/auth/resend-verification', { method: 'POST', body: { email }, auth: false }),
-  changeVerificationEmail: (body) =>
-    request('/auth/change-verification-email', { method: 'POST', body, auth: false }),
 
   // generation
   meta: () => request('/api/meta', { auth: false }),

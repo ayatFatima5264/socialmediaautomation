@@ -15,9 +15,9 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     """Fields a signed-in user may change about their own account.
 
-    Deliberately narrow. Email changes go through verification, and password
-    changes go through the existing reset-token flow rather than a plain field
-    here.
+    Deliberately narrow. Email is excluded because changing it requires a
+    verification round-trip we don't have yet, and password changes go through
+    the existing reset-token flow rather than a plain field here.
     """
 
     full_name: str | None = Field(default=None, max_length=255)
@@ -30,7 +30,6 @@ class UserRead(BaseModel):
     email: EmailStr
     full_name: str | None
     is_active: bool
-    email_verified: bool
     onboarding_completed: bool
     created_at: datetime
 
@@ -46,21 +45,6 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str = Field(min_length=10)
-    password: str = Field(min_length=8, max_length=72)
-
-
-class VerifyEmailRequest(BaseModel):
-    email: EmailStr
-    otp: str = Field(pattern=r"^\d{6}$")
-
-
-class ResendVerificationRequest(BaseModel):
-    email: EmailStr
-
-
-class ChangeVerificationEmailRequest(BaseModel):
-    current_email: EmailStr
-    new_email: EmailStr
     password: str = Field(min_length=8, max_length=72)
 
 
