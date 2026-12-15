@@ -206,6 +206,11 @@ export const api = {
     request('/auth/forgot-password', { method: 'POST', body: { email }, auth: false }),
   resetPassword: (token, password) =>
     request('/auth/reset-password', { method: 'POST', body: { token, password }, auth: false }),
+  verifyEmail: (body) => request('/auth/verify-email', { method: 'POST', body, auth: false }),
+  resendVerification: (email) =>
+    request('/auth/resend-verification', { method: 'POST', body: { email }, auth: false }),
+  changeVerificationEmail: (body) =>
+    request('/auth/change-verification-email', { method: 'POST', body, auth: false }),
 
   // generation
   meta: () => request('/api/meta', { auth: false }),
@@ -264,12 +269,13 @@ export const api = {
   // connected social accounts (Social Accounts module)
   accountsOverview: () => request('/api/social/accounts'),
   getAccount: (platform) => request(`/api/social/${platform}`),
-  connectAccount: (platform) =>
-    request(`/api/social/${platform}/connect`, { method: 'POST' }),
-  disconnectAccount: (platform) =>
-    request(`/api/social/${platform}`, { method: 'DELETE' }),
-  refreshAccount: (platform) =>
-    request(`/api/social/${platform}/refresh`, { method: 'POST' }),
+  connectAccount: (platform, intent) =>
+    request(`/api/social/${platform}/connect${intent ? `?intent=${encodeURIComponent(intent)}` : ''}`, { method: 'POST' }),
+  disconnectAccount: (platform, accountId) =>
+    request(`/api/social/${platform}${accountId ? `?account_id=${encodeURIComponent(accountId)}` : ''}`, { method: 'DELETE' }),
+  refreshAccount: (platform, accountId) =>
+    request(`/api/social/${platform}/refresh${accountId ? `?account_id=${encodeURIComponent(accountId)}` : ''}`, { method: 'POST' }),
+  linkedinDestinations: () => request('/api/social/linkedin/destinations'),
   // Upload an image and get back a public URL. Needed because platforms fetch
   // the image from a URL themselves â€” a local file preview can't be published.
   uploadMedia: (file) => {

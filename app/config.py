@@ -282,6 +282,11 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24  # 1 day
     # How long a password-reset link stays valid.
     password_reset_expire_minutes: int = 30
+    email_verification_required: bool = True
+    email_verification_expire_minutes: int = 10
+    email_verification_resend_cooldown_seconds: int = 60
+    email_verification_max_attempts: int = 5
+    email_verification_max_requests_per_hour: int = 5
 
     # ---- OAuth token encryption at rest ----------------------------------
     # Fernet key(s) protecting the access/refresh tokens in `social_accounts`.
@@ -293,12 +298,11 @@ class Settings(BaseSettings):
     # which keeps a deploy that has not set it yet from losing every connection.
     token_encryption_key: str | None = None
 
-    # ---- Email (SMTP) — password reset & transactional mail --------------
+    # ---- Email (SMTP) — verification, password reset & transactional mail --
     # Set these to enable outbound email. Works with any SMTP provider
     # (Gmail app password, SendGrid, Mailgun, Resend SMTP, Amazon SES, ...).
     # Port 465 = implicit SSL; any other port (587) uses STARTTLS.
-    # When unset, reset emails are skipped and the reset link is logged instead
-    # (so the flow is still testable in development).
+    # When unset, verification signup and reset delivery are skipped.
     smtp_host: str | None = None
     smtp_port: int = 587
     smtp_user: str | None = None
@@ -328,9 +332,9 @@ class Settings(BaseSettings):
 
     # ---- Feature gates / staged rollout ---------------------------------
     # The implemented product modules (agent, analytics, autopilot, planner,
-    # video_ai, generator) are open to every authenticated user and ignore
-    # these flags. ADS_ENABLED and BILLING_ENABLED still gate their modules.
-    # FEATURE_ALLOWED_USER_IDS applies only to those opt-in modules now.
+    # video_ai, generator, ads) are open to every authenticated user and ignore
+    # these flags. BILLING_ENABLED still gates Billing.
+    # FEATURE_ALLOWED_USER_IDS applies only to opt-in modules now.
     # The lone "*" sentinel is test-only (tests/conftest.py sets it).
     agent_enabled: bool = False
     analytics_enabled: bool = False

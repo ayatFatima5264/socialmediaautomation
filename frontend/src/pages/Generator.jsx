@@ -1013,6 +1013,22 @@ export default function Generator() {
     setDrafts((d) => d.filter((_, idx) => idx !== i))
   }
 
+  function removeCardImages(i, imageIndex = null) {
+    setDrafts((d) => d.map((card, idx) => {
+      if (idx !== i) return card
+      const images = imageIndex === null
+        ? []
+        : (card.images || []).filter((_, pos) => pos !== imageIndex)
+      return {
+        ...card,
+        images,
+        imgLoading: false,
+        imgError: null,
+      }
+    }))
+    toast.success(imageIndex === null ? 'Image removed' : 'Slide image removed')
+  }
+
   function duplicatePlatform(i) {
     setDrafts((d) => {
       const copy = { ...d[i], status: null, publishError: null }
@@ -1126,9 +1142,44 @@ export default function Generator() {
 
   const platformsForOverride = selected.length ? selected : []
 
+  function normalizeAgentPlatform(value) {
+    const platform = String(value || '').trim().toLowerCase()
+    return platform === 'x' ? 'twitter' : platform
+  }
+
   function applyAgentResult(response) {
     const action = response?.action
-    if (!action || action.status !== 'completed' || !['generate_social_posts', 'revise_social_posts'].includes(action.tool_name)) return
+    if (!action || action.status !== 'completed') return
+
+    if (action.tool_name === 'remove_generated_images') {
+      const result = action.result || {}
+      const platforms = new Set((Array.isArray(result.platforms) ? result.platforms : []).map(normalizeAgentPlatform))
+      const indices = new Set((Array.isArray(result.post_indices) ? result.post_indices : []).map(Number))
+      const removedRows = Array.isArray(result.removed_posts) ? result.removed_posts : []
+      const imageIndex = result.image_index === null || result.image_index === undefined
+        ? null
+        : Number(result.image_index)
+
+      setDrafts((current) => current.map((card, idx) => {
+        const platform = normalizeAgentPlatform(card.platform)
+        const targeted = result.remove_all
+          || (platforms.size > 0 && platforms.has(platform))
+          || (indices.size > 0 && indices.has(idx + 1))
+          || removedRows.some((row) => normalizeAgentPlatform(row?.platform) === platform && Number(row?.index) === idx + 1)
+        if (!targeted) return card
+        const images = imageIndex === null
+          ? []
+          : (card.images || []).filter((_, pos) => pos !== imageIndex)
+        if ((card.images || []).length === images.length) return card
+        return { ...card, images, imgLoading: false, imgError: null }
+      }))
+
+      const count = Number(result.removed_count || 0)
+      toast.success(count === 1 ? 'Removed image from 1 post' : `Removed images from ${count} posts`)
+      return
+    }
+
+    if (!['generate_social_posts', 'revise_social_posts'].includes(action.tool_name)) return
     const result = action.result || {}
     const input = action.input || {}
     const generated = Array.isArray(result.results) ? result.results : []
@@ -1173,6 +1224,20 @@ export default function Generator() {
     }
   }
 
+  const agentContext = {
+    generator: {
+      topic,
+      platforms: selected,
+      posts: drafts.map((draft, index) => ({
+        index: index + 1,
+        platform: draft.platform,
+        hasImage: (draft.images || []).length > 0,
+        imageCount: (draft.images || []).length,
+        captionPreview: String(draft.content || '').slice(0, 300),
+      })),
+    },
+  }
+
   return (
     <BrandLayersProvider brandKit={brandKit} settings={brandSettings} templateId={templateId}>
     {/* The negative top margin trims the shared <main> padding for this page;
@@ -1193,6 +1258,7 @@ export default function Generator() {
         <AgentPanel
           module="generator"
           title="Generator Agent"
+          context={agentContext}
           onActionComplete={applyAgentResult}
         />
         <details className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -1813,6 +1879,7 @@ export default function Generator() {
               onRegenCaption={() => regenerateCaption(i)}
               onRegenImages={() => generateCardImages(i, c)}
               onRegenSlide={(idx) => regenerateSlide(i, idx)}
+              onRemoveImage={() => removeCardImages(i)}
               onEditImage={async (idx) => {
                 const im = c.images?.[idx]
                 if (!im?.url) return
@@ -1974,7 +2041,7 @@ function PostCard({
   c, limit, label,
   onContent, onHashtags, onImageResolved, onImagePlacement, onCopy, onDownload, onDownloadAll,
   onDownloadAssets, onRegenCaption, onRegenImages, onRegenSlide, onRegenAll, onEditImage,
-  onSave, onSchedule, onPublish, onClearPlatform, onDuplicate, onBoardChange,
+  onRemoveImage, onSave, onSchedule, onPublish, onClearPlatform, onDuplicate, onBoardChange,
 }) {
   const over = c.content.length > limit
   const isCarousel = c.settings.carousel && c.images.length > 1
@@ -1997,6 +2064,7 @@ function PostCard({
           </span>
           <MoreMenu
             items={[
+              ...(c.images.length > 0 ? [{ label: '🖼 Remove Image', onClick: onRemoveImage }] : []),
               { label: '🗑 Clear Platform', onClick: onClearPlatform, danger: true },
               { label: '⧉ Duplicate', onClick: onDuplicate },
               { label: '⬇ Download Assets', onClick: onDownloadAssets },
@@ -2114,6 +2182,9 @@ function PostCard({
                 )}
                 <button onClick={onRegenImages} className="btn btn-ghost btn-sm">
                   ↻ Regenerate {isCarousel ? 'All' : 'Image'}
+                </button>
+                <button onClick={onRemoveImage} className="btn btn-ghost btn-sm">
+                  🖼 Remove Image
                 </button>
               </div>
             </>

@@ -1,9 +1,9 @@
 """Server-side feature gates.
 
 The implemented product modules — Agent, Analytics, Autopilot, Planner,
-Generator (Image AI) and Video AI — are open to every authenticated user. Their
-deployment flags and ``FEATURE_ALLOWED_USER_IDS`` are retained only for the
-modules that remain opt-in: AI Ads Studio and Billing.
+Generator (Image AI), Video AI and AI Ads Studio — are open to every
+authenticated user. Their deployment flags and ``FEATURE_ALLOWED_USER_IDS`` are
+retained only for the module that remains opt-in: Billing.
 
 Anonymous requests are denied for every gated route in production. The
 test-only sentinel ``*`` keeps the optional-auth endpoints usable in
@@ -33,8 +33,8 @@ FEATURES = (
 FEATURE_SET = frozenset(FEATURES)
 
 # Product modules that are implemented end-to-end and open to every
-# authenticated user. Ads and Billing stay behind deployment flags because they
-# still depend on external integrations or an explicit monetization decision.
+# authenticated user. Billing stays behind a deployment flag because it still
+# depends on an explicit monetization decision.
 OPEN_FEATURES = frozenset(
     {
         "agent",
@@ -43,6 +43,7 @@ OPEN_FEATURES = frozenset(
         "planner",
         "video_ai",
         "generator",
+        "ads",
     }
 )
 
@@ -63,8 +64,8 @@ class FeatureDisabled(Exception):
 def _enabled(feature: str) -> bool:
     """Whether a feature is enabled for this deployment.
 
-    Implemented product modules are always enabled. Only Ads and Billing still
-    honour a deployment flag.
+    Implemented product modules are always enabled. Only Billing still honours
+    a deployment flag.
     """
     if feature in OPEN_FEATURES:
         return True
@@ -178,6 +179,7 @@ TOOL_FEATURES: dict[str, str] = {
     "stop_autopilot": "autopilot",
     "generate_social_posts": "generator",
     "revise_social_posts": "generator",
+    "remove_generated_images": "generator",
     "edit_image_layers": "generator",
     "create_ai_video_project": "video_ai",
     "rewrite_video_script": "video_ai",
@@ -202,9 +204,8 @@ MODULE_FEATURES: dict[str, str] = {
 def tool_allowed(tool_name: str) -> bool:
     """Implemented Agent tools are always available.
 
-    ``AGENT_ALLOWED_TOOLS`` is no longer consulted. Tools that depend on an
-    unimplemented integration (Ads) are still blocked by the owning feature
-    check below and by the tool's own handler.
+    ``AGENT_ALLOWED_TOOLS`` is no longer consulted. Tools that depend on a
+    product module are gated by that module below.
     """
     return True
 
@@ -213,7 +214,7 @@ def require_agent_tool(tool_name: str, user_id: int | str | None) -> None:
     """Enforce the product feature that owns a tool.
 
     Implemented features pass for any authenticated user. A tool whose feature
-    is still opt-in (Ads) raises ``FeatureDisabled``.
+    is still opt-in raises ``FeatureDisabled``.
     """
     if not tool_allowed(tool_name):
         raise HTTPException(

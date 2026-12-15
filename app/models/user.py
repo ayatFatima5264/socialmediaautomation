@@ -23,6 +23,7 @@ class User(Base):
     full_name: Mapped[str | None] = mapped_column(String(255), default=None)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # IANA timezone (e.g. "America/New_York"). Used by the Content Planner to
     # schedule posts at the right local time. Defaults to UTC.
     timezone: Mapped[str] = mapped_column(String(64), default="UTC", nullable=False)

@@ -25,8 +25,8 @@ export default function Register() {
     setBusy(true)
     try {
       await register(email, password, fullName)
-      toast.success('Account created!')
-      navigate('/dashboard')
+      toast.success('Account created! Check your email for the verification code.')
+      navigate(`/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`)
     } catch (err) {
       toast.error(err.message || 'Registration failed')
     } finally {

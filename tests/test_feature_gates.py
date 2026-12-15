@@ -75,11 +75,11 @@ def _user(factory, email="gates@example.com") -> User:
 
 
 def test_opt_in_flags_keep_closed_defaults():
-    """Ads and billing still default off; implemented modules ignore the flags.
+    """Deployment flags default off; implemented modules ignore the flags.
 
     The autouse ``enable_feature_gates`` fixture forces the settings *instance*
     on for the rest of the suite, so asserting the class defaults keeps the
-    shipped posture for the still-opt-in modules covered.
+    shipped posture for opt-in modules covered.
     """
     fields = Settings.model_fields
     for feature in FEATURES:
@@ -100,16 +100,29 @@ def test_implemented_features_open_without_allowlist(gate_client, gate_session_f
     assert response.status_code == 200
 
 
-def test_ads_and_billing_remain_opt_in(gate_client, gate_session_factory, monkeypatch):
+def test_ads_is_open_and_billing_remains_opt_in(gate_client, gate_session_factory, monkeypatch):
     headers = _register(gate_client)
     user = _user(gate_session_factory)
     monkeypatch.setattr(settings, "ads_enabled", False)
+    monkeypatch.setattr(settings, "feature_allowed_user_ids", "")
+    assert allowed("ads", user.id) is True
+    assert allowed("ads", None) is False
     response = gate_client.get("/api/ads/campaigns", headers=headers)
-    assert response.status_code == 503
-    assert response.json() == {"error": "feature_disabled", "feature": "ads"}
+    assert response.status_code == 200
 
     monkeypatch.setattr(settings, "billing_enabled", False)
     assert allowed("billing", user.id) is False
+
+
+def test_ads_is_open_to_multiple_authenticated_users(gate_client, monkeypatch):
+    monkeypatch.setattr(settings, "ads_enabled", False)
+    monkeypatch.setattr(settings, "feature_allowed_user_ids", "")
+    for email in ("ads-user-one@example.com", "ads-user-two@example.com"):
+        headers = _register(gate_client, email=email)
+        payload = gate_client.get("/api/features", headers=headers)
+        assert payload.status_code == 200
+        assert payload.json()["features"]["ads"] is True
+        assert gate_client.get("/api/ads/campaigns", headers=headers).status_code == 200
 
 
 def test_authenticated_user_sees_and_reaches_implemented_features(gate_client, monkeypatch):
@@ -126,6 +139,7 @@ def test_authenticated_user_sees_and_reaches_implemented_features(gate_client, m
     assert features["planner"] is True
     assert features["generator"] is True
     assert features["video_ai"] is True
+    assert features["ads"] is True
     assert features["billing"] is False
     assert gate_client.get("/api/analytics/status", headers=headers).status_code == 200
 
@@ -210,13 +224,15 @@ def test_agent_tools_open_for_implemented_features(gate_session_factory, gate_cl
     _register(gate_client)
     user = _user(gate_session_factory)
     monkeypatch.setattr(settings, "agent_allowed_tools", "")
+    monkeypatch.setattr(settings, "feature_allowed_user_ids", "")
     monkeypatch.setattr(settings, "planner_enabled", False)
     require_agent_tool("get_context", user.id)
     require_agent_tool("create_content_plan", user.id)
 
     monkeypatch.setattr(settings, "ads_enabled", False)
+    require_agent_tool("launch_ad_campaign", user.id)
     with pytest.raises(FeatureDisabled) as exc:
-        require_agent_tool("launch_ad_campaign", user.id)
+        require_agent_tool("launch_ad_campaign", None)
     assert exc.value.feature == "ads"
 
 

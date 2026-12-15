@@ -57,6 +57,7 @@ def enable_feature_gates(monkeypatch):
         monkeypatch.setattr(settings, f"{feature}_enabled", True)
     monkeypatch.setattr(settings, "feature_allowed_user_ids", "*")
     monkeypatch.setattr(settings, "agent_allowed_tools", "*")
+    monkeypatch.setattr(settings, "email_verification_required", False)
     monkeypatch.setattr(settings, "autopilot_max_auto_publish_per_run", 100)
     monkeypatch.setattr(settings, "autopilot_max_auto_publish_per_day", 100)
 

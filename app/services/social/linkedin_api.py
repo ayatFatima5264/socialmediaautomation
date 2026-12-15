@@ -1,13 +1,13 @@
-"""Thin async client for the official LinkedIn REST API (member posts).
+﻿"""Thin async client for the official LinkedIn REST API (member posts).
 
-Isolates every LinkedIn HTTP concern — endpoint, bearer auth, the required
-version + protocol headers, transient retries, and error classification — behind
+Isolates every LinkedIn HTTP concern - endpoint, bearer auth, the required
+version + protocol headers, transient retries, and error classification - behind
 one function so the publisher stays declarative.
 
 We publish a member share via ``POST /rest/posts`` (the current, versioned
-Posts API — ``/v2/ugcPosts`` is legacy). The created post's URN is returned in
+Posts API - ``/v2/ugcPosts`` is legacy). The created post's URN is returned in
 the ``x-restli-id`` response header, not the body. An image is attached by first
-uploading it (``/rest/images?action=initializeUpload`` → PUT the bytes) and
+uploading it (``/rest/images?action=initializeUpload`` + PUT the bytes) and
 referencing the returned image URN in the post's ``content.media``.
 
 Auth: the connected account's OAuth access token, which must carry the
@@ -28,11 +28,11 @@ logger = logging.getLogger(__name__)
 LINKEDIN_API_BASE = "https://api.linkedin.com/rest"
 
 # Transient-failure retry policy (network hiccups + 5xx). Auth (401) and
-# rate limits (429) are NOT retried — the caller surfaces a clear message.
+# rate limits (429) are NOT retried - the caller surfaces a clear message.
 # This helper currently serves write endpoints only. Do not retry ambiguous
 # POST failures: LinkedIn may have accepted the post before the response failed.
 _MAX_ATTEMPTS = 1
-_BACKOFF_BASE = 0.5  # seconds → 0.5, 1.0 between attempts
+_BACKOFF_BASE = 0.5  # seconds + 0.5, 1.0 between attempts
 
 
 class LinkedInAPIError(Exception):
@@ -130,6 +130,55 @@ async def upload_image(
     return image_urn
 
 
+def person_urn(member_id: str) -> str:
+    return f"urn:li:person:{member_id}"
+
+
+def organization_urn(organization_id: str | int) -> str:
+    value = str(organization_id)
+    if value.startswith("urn:li:organization:"):
+        return value
+    if value.startswith("urn:li:company:"):
+        return "urn:li:organization:" + value.rsplit(":", 1)[-1]
+    return f"urn:li:organization:{value}"
+
+
+def organization_id_from_urn(value: str | None) -> str | None:
+    if not value:
+        return None
+    text = str(value).strip()
+    for prefix in ("urn:li:organization:", "urn:li:company:"):
+        if text.startswith(prefix):
+            return text[len(prefix):] or None
+    return text or None
+
+
+async def list_organization_acls(*, access_token: str) -> list[dict[str, Any]]:
+    """Return organization ACLs for the authenticated member.
+
+    Requires Community Management API access and an ACL scope
+    (`r_organization_admin` or `rw_organization_admin` depending on app setup).
+    """
+    resp = await _send_get(
+        "organizationAcls",
+        access_token=access_token,
+        params={"q": "roleAssignee", "state": "APPROVED", "count": 100},
+    )
+    data = resp.json() if resp.content else {}
+    elements = data.get("elements") if isinstance(data, dict) else None
+    return [e for e in elements if isinstance(e, dict)] if isinstance(elements, list) else []
+
+
+async def get_organization(*, access_token: str, organization_id: str) -> dict[str, Any]:
+    """Fetch organization details (name/vanity/localized name)."""
+    resp = await _send_get(
+        f"organizations/{organization_id}",
+        access_token=access_token,
+    )
+    data = resp.json() if resp.content else {}
+    return data if isinstance(data, dict) else {}
+
+
 async def _fetch_bytes(url: str) -> bytes:
     try:
         async with httpx.AsyncClient(
@@ -183,7 +232,7 @@ async def _send(
         try:
             async with httpx.AsyncClient(timeout=settings.ai_request_timeout) as client:
                 resp = await client.request(method, url, headers=headers, json=json)
-        except httpx.HTTPError as exc:  # network/DNS/timeout — transient
+        except httpx.HTTPError as exc:  # network/DNS/timeout - transient
             last_error = LinkedInAPIError(f"LinkedIn API request failed: {exc}")
             logger.warning(
                 "LinkedIn API %s %s network error (attempt %d/%d): %s",
@@ -208,6 +257,39 @@ async def _send(
             continue
         raise error
 
+    raise last_error or LinkedInAPIError("LinkedIn API request failed after retries.")
+
+
+async def _send_get(
+    path: str, *, access_token: str, params: dict | None = None
+) -> httpx.Response:
+    """GET a LinkedIn REST path. No retries on 4xx; transient GETs may be retried."""
+    url = f"{LINKEDIN_API_BASE}/{path}"
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Accept": "application/json",
+        "X-Restli-Protocol-Version": "2.0.0",
+        "LinkedIn-Version": settings.linkedin_api_version,
+    }
+    last_error: LinkedInAPIError | None = None
+    for attempt in range(1, 3):
+        try:
+            async with httpx.AsyncClient(timeout=settings.ai_request_timeout) as client:
+                resp = await client.get(url, headers=headers, params=params)
+        except httpx.HTTPError as exc:
+            last_error = LinkedInAPIError(f"LinkedIn API request failed: {exc}")
+            if attempt < 2:
+                await asyncio.sleep(_BACKOFF_BASE)
+                continue
+            raise last_error
+        if resp.status_code < 400:
+            return resp
+        error = _classify_error(resp)
+        if resp.status_code >= 500 and attempt < 2:
+            last_error = error
+            await asyncio.sleep(_BACKOFF_BASE)
+            continue
+        raise error
     raise last_error or LinkedInAPIError("LinkedIn API request failed after retries.")
 
 

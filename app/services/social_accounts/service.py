@@ -97,20 +97,27 @@ def serialize(account: SocialAccount) -> SocialAccountRead:
 def build_overview(db: Session, user: User) -> AccountsOverview:
     repo = SocialAccountRepository(db)
     accounts = repo.list_for_user(user.id)
-    by_platform = {a.platform: a for a in accounts}
+    by_platform: dict[str, list[SocialAccount]] = {}
+    for a in accounts:
+        by_platform.setdefault(a.platform, []).append(a)
 
     summary: list[PlatformSummary] = []
     for platform in Platform:
-        account = by_platform.get(platform.value)
-        summary.append(
-            PlatformSummary(
-                platform=platform,
-                connected=account is not None,
-                status=effective_status(account)
-                if account
-                else AccountStatus.not_connected,
-            )
-        )
+        rows = by_platform.get(platform.value, [])
+        if not rows:
+            summary.append(PlatformSummary(platform=platform, connected=False, status=AccountStatus.not_connected))
+        else:
+            # Connected if any destination is connected; show error/expired if none connected.
+            statuses = [effective_status(a) for a in rows]
+            if any(s == AccountStatus.connected for s in statuses):
+                status = AccountStatus.connected
+            elif any(s == AccountStatus.token_expired for s in statuses):
+                status = AccountStatus.token_expired
+            elif any(s == AccountStatus.error for s in statuses):
+                status = AccountStatus.error
+            else:
+                status = statuses[0]
+            summary.append(PlatformSummary(platform=platform, connected=True, status=status))
 
     reads = [serialize(a) for a in accounts]
     return AccountsOverview(
@@ -125,23 +132,49 @@ def get_account(db: Session, user: User, platform: Platform) -> SocialAccount | 
     return SocialAccountRepository(db).get(user.id, platform)
 
 
+def get_linkedin_personal_account(db: Session, user: User) -> SocialAccount | None:
+    return SocialAccountRepository(db).get_linkedin_personal(user.id)
+
+
+def list_accounts_for_platform(db: Session, user: User, platform: Platform) -> list[SocialAccount]:
+    return SocialAccountRepository(db).list_for_platform(user.id, platform)
+
+
+def linkedin_destination_account(db: Session, user: User, *, destination: str, organization_id: str | None = None) -> SocialAccount | None:
+    repo = SocialAccountRepository(db)
+    if destination == "organization":
+        if not organization_id:
+            return None
+        return repo.get_linkedin_org(user.id, organization_id)
+    if destination == "personal":
+        return repo.get_linkedin_personal(user.id)
+    return None
+
+
 # --------------------------------------------------------------------------
 # Connect
 # --------------------------------------------------------------------------
-def start_connect(db: Session, user: User, platform: Platform) -> dict:
+def start_connect(db: Session, user: User, platform: Platform, *, intent: str | None = None) -> dict:
     """Begin connecting a platform via real OAuth.
 
-    Always returns {"authorize_url": "..."} for the client to redirect to — there
-    is no simulated/mock path. If the platform has no credentials configured, a
-    503 is raised. Enforces one-account-per-platform: a live connection can't be
-    duplicated (an expired one may be reconnected).
+    Returns {"authorize_url": "..."} for redirect. For most platforms one
+    account per platform is enforced. LinkedIn allows connecting multiple
+    destinations (personal profile + company pages) under the same user.
     """
     repo = SocialAccountRepository(db)
     existing = repo.get(user.id, platform)
-    # A live connection can't be duplicated — except when it needs
-    # re-authorization (a newly-required scope is missing), in which case
-    # reconnecting is exactly how the user grants it.
-    if (
+    if platform == Platform.linkedin:
+        intent = (intent or "personal").lower().strip()
+        if intent not in {"personal", "organization"}:
+            raise ConnectError("LinkedIn connect intent must be 'personal' or 'organization'.", 422)
+        existing_dest = (
+            repo.get_linkedin_personal(user.id)
+            if intent == "personal"
+            else None
+        )
+        if intent == "personal" and existing_dest and effective_status(existing_dest) == AccountStatus.connected and not reauth_required(existing_dest):
+            raise ConnectError("LinkedIn personal profile is already connected.", 409)
+    elif (
         existing is not None
         and effective_status(existing) == AccountStatus.connected
         and not reauth_required(existing)
@@ -157,34 +190,44 @@ def start_connect(db: Session, user: User, platform: Platform) -> dict:
             "credentials to .env (see docs/OAUTH_CALLBACKS.md).",
             status_code=503,
         )
-    return {"authorize_url": _build_authorize_url(user, provider)}
+
+    extra_params = None
+    if platform == Platform.linkedin and intent == "organization":
+        # Force consent so user can grant org scopes on reauth.
+        extra_params = {"prompt": "consent"}
+    return {"authorize_url": _build_authorize_url(user, provider, intent=intent, extra_params=extra_params)}
 
 
-def _build_authorize_url(user: User, provider: OAuthProvider) -> str:
+def _build_authorize_url(user: User, provider: OAuthProvider, *, intent: str | None = None, extra_params: dict | None = None) -> str:
     code_verifier = None
     code_challenge = None
     if provider.use_pkce:
         code_verifier, code_challenge = generate_pkce_pair()
     state = oauth_state.encode_state(
-        user_id=user.id, slug=provider.slug, code_verifier=code_verifier
+        user_id=user.id, slug=provider.slug, code_verifier=code_verifier, intent=intent
     )
-    return provider.authorize_url(state=state, code_challenge=code_challenge)
+    # LinkedIn needs intent-specific scopes.
+    if hasattr(provider, 'authorize_url') and provider.slug == 'linkedin':
+        url = provider.authorize_url(state=state, code_challenge=code_challenge, intent=intent)  # type: ignore[call-arg]
+    else:
+        url = provider.authorize_url(state=state, code_challenge=code_challenge)
+    params = dict(extra_params or {})
+    if params:
+        from urllib.parse import urlencode
+        sep = '&' if '?' in url else '?'
+        url = f"{url}{sep}{urlencode(params)}"
+    return url
 
 
 async def complete_callback(db: Session, slug: str, code: str, state: str) -> CallbackResult:
-    """Handle an OAuth redirect: verify state, exchange code, connect or choose.
-
-    Returns a CallbackResult: `status="connected"` when a single account was
-    stored, or `status="select"` (with `pending_id`) when the user must pick from
-    several. Raises OAuthError / ConnectError with a user-safe message on failure.
-    """
+    """Handle an OAuth redirect: verify state, exchange code, connect or choose."""
     provider = provider_for_slug(slug)
     if provider is None:
         raise ConnectError(f"Unknown platform '{slug}'.", status_code=404)
 
     try:
         decoded = oauth_state.decode_state(state)
-    except Exception as exc:  # noqa: BLE001 — invalid/expired/tampered state
+    except Exception as exc:  # noqa: BLE001
         raise ConnectError("Invalid or expired authorization state.", 400) from exc
 
     if decoded["slug"] != slug:
@@ -194,10 +237,14 @@ async def complete_callback(db: Session, slug: str, code: str, state: str) -> Ca
     if user is None:
         raise ConnectError("Unknown user for this authorization.", 400)
 
-    logger.info("OAuth callback: exchanging code for %s (user %s)", slug, user.id)
+    intent = (decoded.get("intent") or None)
+    logger.info("OAuth callback: exchanging code for %s (user %s intent=%s)", slug, user.id, intent)
     tokens = await provider.exchange_code(code, code_verifier=decoded["code_verifier"])
-    accounts = await provider.list_accounts(tokens)
 
+    if provider.platform == Platform.linkedin:
+        return await _complete_linkedin_callback(db, user, provider, tokens, intent=intent)
+
+    accounts = await provider.list_accounts(tokens)
     if not accounts:
         logger.info("No connectable %s account for user %s", slug, user.id)
         raise ConnectError(provider.no_accounts_error, 400)
@@ -206,21 +253,92 @@ async def complete_callback(db: Session, slug: str, code: str, state: str) -> Ca
         repo = SocialAccountRepository(db)
         await _cache_avatar(db, user, provider.platform, accounts[0])
         _upsert(repo, user, provider.platform, tokens=tokens, profile=accounts[0])
-        logger.info(
-            "Connected %s account @%s (user %s)",
-            provider.platform.value, accounts[0].username, user.id,
-        )
+        logger.info("Connected %s account @%s (user %s)", provider.platform.value, accounts[0].username, user.id)
         return CallbackResult(status="connected", platform=provider.platform)
 
-    # Several candidates — let the user choose which one to connect.
-    row = pending.create(
-        db, user_id=user.id, platform=provider.platform, tokens=tokens, candidates=accounts
-    )
-    logger.info(
-        "%s: %d candidate accounts for user %s — awaiting selection",
-        slug, len(accounts), user.id,
-    )
+    row = pending.create(db, user_id=user.id, platform=provider.platform, tokens=tokens, candidates=accounts)
+    logger.info("%s: %d candidate accounts for user %s awaiting selection", slug, len(accounts), user.id)
     return CallbackResult(status="select", platform=provider.platform, pending_id=row.id)
+
+
+async def _complete_linkedin_callback(
+    db: Session, user: User, provider: OAuthProvider, tokens: OAuthTokens, *, intent: str | None
+) -> CallbackResult:
+    profile = await provider.fetch_profile(tokens)
+    intent = (intent or "personal").lower().strip()
+    repo = SocialAccountRepository(db)
+
+    if intent == "personal":
+        await _cache_avatar(db, user, provider.platform, profile)
+        _upsert(repo, user, provider.platform, tokens=tokens, profile=profile)
+        logger.info("Connected LinkedIn personal profile %s (user %s)", profile.account_id, user.id)
+        return CallbackResult(status="connected", platform=provider.platform)
+
+    if intent == "organization":
+        orgs = await _discover_linkedin_org_candidates(tokens, profile)
+        if not orgs:
+            raise ConnectError(
+                "No LinkedIn Company Pages were found for this account. Confirm you are an admin of the page and that the LinkedIn app has required organization products/scopes, then reconnect.",
+                400,
+            )
+        if len(orgs) == 1:
+            await _cache_avatar(db, user, provider.platform, orgs[0])
+            _upsert(repo, user, provider.platform, tokens=tokens, profile=orgs[0])
+            logger.info("Connected LinkedIn org %s (user %s)", orgs[0].account_id, user.id)
+            return CallbackResult(status="connected", platform=provider.platform)
+        row = pending.create(db, user_id=user.id, platform=provider.platform, tokens=tokens, candidates=orgs)
+        return CallbackResult(status="select", platform=provider.platform, pending_id=row.id)
+
+    raise ConnectError("Unknown LinkedIn connection intent.", 400)
+
+
+async def _discover_linkedin_org_candidates(tokens: OAuthTokens, member_profile: ProfileInfo) -> list[ProfileInfo]:
+    from app.services.social import linkedin_api
+
+    try:
+        acls = await linkedin_api.list_organization_acls(access_token=tokens.access_token)
+    except linkedin_api.LinkedInAPIError as exc:
+        raise ConnectError(
+            "LinkedIn organization access could not be verified. The app may be missing LinkedIn Community Management/product access or required scopes (r_organization_admin, w_organization_social, r_organization_social). "
+            f"LinkedIn: {exc.message}",
+            400,
+        ) from exc
+
+    candidates: list[ProfileInfo] = []
+    seen: set[str] = set()
+    for acl in acls:
+        org_id = linkedin_api.organization_id_from_urn(acl.get("organization"))
+        state = str(acl.get("state") or "")
+        role = str(acl.get("role") or "")
+        if not org_id or org_id in seen:
+            continue
+        if state and state.upper() != "APPROVED":
+            continue
+        if role and "ADMIN" not in role.upper():
+            continue
+        seen.add(org_id)
+        name = f"Organization {org_id}"
+        vanity = None
+        try:
+            org = await linkedin_api.get_organization(access_token=tokens.access_token, organization_id=org_id)
+            localized = org.get("localizedName")
+            if isinstance(localized, str) and localized.strip():
+                name = localized.strip()
+            vanity = org.get("vanityName") or None
+        except linkedin_api.LinkedInAPIError:
+            pass
+        candidates.append(
+            ProfileInfo(
+                account_id=f"org:{org_id}",
+                username=vanity or org_id,
+                display_name=name,
+                profile_picture=member_profile.profile_picture,
+                page_id=org_id,
+                page_name=f"Company Page ({role.replace('_', ' ').title() or 'Admin'})",
+                platform_user_id=member_profile.platform_user_id or member_profile.account_id,
+            )
+        )
+    return candidates
 
 
 # --------------------------------------------------------------------------
@@ -355,9 +473,9 @@ async def refresh_tokens(db: Session, account: SocialAccount) -> SocialAccount:
 # --------------------------------------------------------------------------
 # Refresh
 # --------------------------------------------------------------------------
-async def refresh_account(db: Session, user: User, platform: Platform) -> SocialAccount:
+async def refresh_account(db: Session, user: User, platform: Platform, account_id: str | None = None) -> SocialAccount:
     repo = SocialAccountRepository(db)
-    account = repo.get(user.id, platform)
+    account = repo.get_by_account_id(user.id, platform, account_id) if account_id else repo.get(user.id, platform)
     if account is None:
         raise ConnectError(f"{platform.value.capitalize()} is not connected.", 404)
 
@@ -416,9 +534,18 @@ async def refresh_account(db: Session, user: User, platform: Platform) -> Social
 # --------------------------------------------------------------------------
 # Disconnect
 # --------------------------------------------------------------------------
-def disconnect(db: Session, user: User, platform: Platform) -> None:
+def disconnect(db: Session, user: User, platform: Platform, account_id: str | None = None) -> None:
     repo = SocialAccountRepository(db)
-    account = repo.get(user.id, platform)
+    if account_id:
+        account = repo.get_by_account_id(user.id, platform, account_id)
+    elif platform == Platform.linkedin:
+        # Avoid ambiguous delete when multiple LinkedIn destinations exist.
+        rows = repo.list_for_platform(user.id, platform)
+        if len(rows) > 1:
+            raise ConnectError("Select which LinkedIn destination to disconnect.", 400)
+        account = rows[0] if rows else None
+    else:
+        account = repo.get(user.id, platform)
     if account is None:
         raise ConnectError(f"{platform.value.capitalize()} is not connected.", 404)
     repo.delete(account)
@@ -499,26 +626,22 @@ def _upsert(
     tokens: OAuthTokens,
     profile: ProfileInfo,
 ) -> SocialAccount:
-    account = repo.get(user.id, platform)
+    account_id = profile.account_id or f"{platform.value}:{user.id}"
+    account = repo.get_by_account_id(user.id, platform, account_id)
+    if account is None and platform != Platform.linkedin:
+        account = repo.get(user.id, platform)
     is_new = account is None
     if account is None:
         account = SocialAccount(user_id=user.id, platform=platform.value)
 
     _apply_tokens(account, tokens)
-    # Record the scopes granted for this token so we can later detect when a
-    # newly-required scope is missing. X returns `scope` in the token response;
-    # if a provider omits it, fall back to the scopes we requested (OAuth 2.0
-    # auth-code grants all requested scopes on consent — none are partial).
     provider = get_provider(platform)
     account.scopes = tokens.raw.get("scope") or " ".join(provider.scopes) or None
-    account.account_id = profile.account_id or account.account_id or f"{platform.value}:{user.id}"
-    # Only overwrite page_id when the provider actually supplies one. Providers
-    # that don't carry a page (Pinterest stores the user's default board here)
-    # would otherwise wipe the stored value every time the user reconnects.
+    account.account_id = account_id
     if profile.page_id is not None:
         account.page_id = profile.page_id
-    # Same rule as page_id: only overwrite when the provider supplies one, so a
-    # provider that doesn't report a separate login id can't wipe a stored value.
+    elif platform == Platform.linkedin and str(account_id).startswith("org:"):
+        account.page_id = account_id.split(":", 1)[1]
     if profile.platform_user_id is not None:
         account.platform_user_id = profile.platform_user_id
     account.username = profile.username
@@ -528,14 +651,11 @@ def _upsert(
     account.last_synced_at = utcnow()
     if is_new or account.connected_at is None:
         account.connected_at = utcnow()
-
     try:
         return repo.add(account) if is_new else repo.save(account)
-    except IntegrityError as exc:  # unique (user, platform) — concurrent connect
+    except IntegrityError as exc:
         repo.db.rollback()
-        raise ConnectError(
-            f"{platform.value.capitalize()} account already connected.", 409
-        ) from exc
+        raise ConnectError(f"{platform.value.capitalize()} destination already connected.", 409) from exc
 
 
 def _apply_tokens(account: SocialAccount, tokens: OAuthTokens) -> None:

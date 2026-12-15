@@ -20,12 +20,15 @@ from app.config import settings
 _STATE_TTL_MINUTES = 15
 
 
-def encode_state(*, user_id: int, slug: str, code_verifier: str | None) -> str:
+def encode_state(
+    *, user_id: int, slug: str, code_verifier: str | None, intent: str | None = None
+) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
         "slug": slug,
         "cv": code_verifier,
+        "intent": intent,
         "iat": now,
         "exp": now + timedelta(minutes=_STATE_TTL_MINUTES),
     }
@@ -33,10 +36,11 @@ def encode_state(*, user_id: int, slug: str, code_verifier: str | None) -> str:
 
 
 def decode_state(state: str) -> dict:
-    """Return {user_id, slug, code_verifier}. Raises jwt.PyJWTError if invalid."""
+    """Return {user_id, slug, code_verifier, intent}. Raises jwt.PyJWTError if invalid."""
     data = jwt.decode(state, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
     return {
         "user_id": int(data["sub"]),
         "slug": data.get("slug"),
         "code_verifier": data.get("cv"),
+        "intent": data.get("intent"),
     }

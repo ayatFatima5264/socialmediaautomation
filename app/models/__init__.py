@@ -12,7 +12,9 @@ from app.models.autopilot import AutopilotActivity, AutopilotAutomation, Autopil
 from app.models.campaign_asset import CampaignAsset
 from app.models.contact_message import ContactMessage
 from app.models.content_plan import ContentPlan, PlannerSettings
+from app.models.email_verification import EmailVerificationOTP
 from app.models.media_asset import MediaAsset
+
 from app.models.music_track import MusicTrack
 from app.models.pending_connection import PendingConnection
 from app.models.post import Post
@@ -38,6 +40,8 @@ __all__ = [
     "MediaAsset",
     "PendingConnection",
     "BusinessProfile",
+    "EmailVerificationOTP",
+
     "AutopilotAutomation",
     "AutopilotRun",
     "AutopilotActivity",

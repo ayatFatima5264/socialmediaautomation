@@ -174,7 +174,7 @@ const AgentPanel = forwardRef(function AgentPanel({ module = 'general', title = 
   const latestPending = pendingActions[pendingActions.length - 1]
 
   return (
-    <div className={`bg-[#F7F8FC] border border-gray-200 rounded-2xl overflow-hidden flex flex-col min-h-[420px] ${className}`}>
+    <div className={`bg-[#F7F8FC] border border-gray-200 rounded-2xl overflow-hidden flex flex-col ${className || 'min-h-[420px]'}`}>
       {showHeader && (
       <div className="px-4 py-3 border-b border-gray-200 bg-white flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -188,15 +188,13 @@ const AgentPanel = forwardRef(function AgentPanel({ module = 'general', title = 
       </div>
       )}
       <div ref={listRef} className="flex-1 overflow-auto p-4 space-y-3" aria-live="polite" aria-label="Conversation">
-        {messages.length === 0 && (
+        {messages.length === 0 && showQuickPrompts && (
           <div className="text-sm text-gray-600 bg-white border border-dashed border-gray-300 rounded-xl p-4">
             <p className="font-medium text-[#0B1024]">Hi, I’m Xelobot, your AI social media employee. Tell me what you need and I’ll plan, write and design it using your connected accounts and business context.</p>
             <p className="mt-1">I’ll show you a preview and ask before I publish, schedule, delete or change account settings.</p>
-            {showQuickPrompts && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {EXAMPLE_PROMPTS.map((p) => <button key={p} type="button" onClick={() => send(p)} disabled={busy} className="rounded-full border border-[#6C3BFF]/20 bg-[#6C3BFF]/5 px-3 py-1.5 text-xs font-medium text-[#6C3BFF] transition hover:bg-[#6C3BFF]/10 disabled:opacity-50">{p}</button>)}
-              </div>
-            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {EXAMPLE_PROMPTS.map((p) => <button key={p} type="button" onClick={() => send(p)} disabled={busy} className="rounded-full border border-[#6C3BFF]/20 bg-[#6C3BFF]/5 px-3 py-1.5 text-xs font-medium text-[#6C3BFF] transition hover:bg-[#6C3BFF]/10 disabled:opacity-50">{p}</button>)}
+            </div>
           </div>
         )}
         {messages.map((m) => <Bubble key={m.id} role={m.role}>{m.content}</Bubble>)}

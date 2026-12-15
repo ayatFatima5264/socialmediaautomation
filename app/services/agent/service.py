@@ -128,6 +128,7 @@ class AgentService:
             "get_analytics_overview": ToolDef("get_analytics_overview", "Get real analytics overview for the user.", False, self._tool_get_analytics_overview),
             "generate_social_posts": ToolDef("generate_social_posts", "Generate real social captions and hashtags using the existing post generation service.", False, self._tool_generate_social_posts),
             "revise_social_posts": ToolDef("revise_social_posts", "Revise the latest generated caption using the existing AI copy editing service.", False, self._tool_revise_social_posts),
+            "remove_generated_images": ToolDef("remove_generated_images", "Remove generated images from the current post previews without changing captions, hashtags, or settings.", False, self._tool_remove_generated_images),
             "edit_image_layers": ToolDef("edit_image_layers", "Interpret an image edit and apply the supported layer operations to the active image preview.", False, self._tool_edit_image_layers),
             "create_ai_video_project": ToolDef("create_ai_video_project", "Create an AI video project with a real generated script and storyboard.", False, self._tool_create_ai_video_project),
             "rewrite_video_script": ToolDef("rewrite_video_script", "Rewrite a section of the current project's script and save the revised script through the video API.", False, self._tool_rewrite_video_script),
@@ -448,6 +449,167 @@ class AgentService:
             "results": revised,
             "revised": True,
             "instruction": instruction,
+        }
+
+    @staticmethod
+    def _normalize_generator_platform(value: Any) -> str | None:
+        text = str(value or "").strip().lower()
+        aliases = {
+            "ig": "instagram", "fb": "facebook", "x": "twitter", "twitter/x": "twitter",
+            "li": "linkedin", "thread": "threads", "pin": "pinterest",
+        }
+        text = aliases.get(text, text)
+        return text if text in {"instagram", "facebook", "twitter", "linkedin", "threads", "pinterest"} else None
+
+    def _latest_message_context(self, session: AgentSession) -> dict[str, Any]:
+        message = self.db.scalars(
+            select(AgentMessage)
+            .where(AgentMessage.session_id == session.id, AgentMessage.user_id == self.user.id, AgentMessage.role == "user")
+            .order_by(AgentMessage.id.desc())
+        ).first()
+        payload = message.payload if message and isinstance(message.payload, dict) else {}
+        context = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+        return context
+
+    def _generator_ui_posts(self, session: AgentSession) -> list[dict[str, Any]]:
+        context = self._latest_message_context(session)
+        generator = context.get("generator") if isinstance(context.get("generator"), dict) else {}
+        raw_posts = generator.get("posts")
+        if not isinstance(raw_posts, list):
+            raw_posts = context.get("generatedPosts") or []
+        posts: list[dict[str, Any]] = []
+        for position, raw in enumerate(raw_posts[:20]):
+            if not isinstance(raw, dict):
+                continue
+            platform = self._normalize_generator_platform(raw.get("platform"))
+            if not platform:
+                continue
+            try:
+                index = int(raw.get("index") or position + 1)
+            except (TypeError, ValueError):
+                index = position + 1
+            try:
+                image_count = int(raw.get("imageCount") or 0)
+            except (TypeError, ValueError):
+                image_count = 0
+            posts.append({"index": max(1, index), "platform": platform, "hasImage": bool(raw.get("hasImage")), "imageCount": image_count})
+        return posts
+
+    def _latest_generated_post_rows(self, session: AgentSession) -> list[dict[str, Any]]:
+        action = self.db.scalars(
+            select(AgentAction)
+            .where(
+                AgentAction.session_id == session.id,
+                AgentAction.user_id == self.user.id,
+                AgentAction.tool_name.in_(["generate_social_posts", "revise_social_posts"]),
+                AgentAction.status == "completed",
+            )
+            .order_by(AgentAction.id.desc())
+        ).first()
+        if action is None or not isinstance(action.result, dict):
+            return []
+        rows = action.result.get("results")
+        return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+    @staticmethod
+    def _generator_post_indices(raw_indices: Any, *, zero_based: bool = False) -> list[int]:
+        if raw_indices is None or raw_indices == "":
+            return []
+        if isinstance(raw_indices, (str, int, float)) or not isinstance(raw_indices, list):
+            raw_indices = [raw_indices]
+        indices: list[int] = []
+        for raw in raw_indices:
+            try:
+                value = int(raw)
+            except (TypeError, ValueError):
+                continue
+            index = value + 1 if zero_based else value
+            if index > 0 and index not in indices:
+                indices.append(index)
+        return indices[:20]
+
+    def _generator_remove_images_intent(self, session: AgentSession, text: str) -> dict[str, Any] | None:
+        lower = str(text or "").lower()
+        removal_words = ("remove", "delete", "clear", "drop", "strip", "take off", "get rid of")
+        image_words = ("image", "images", "picture", "pictures", "photo", "photos", "media", "visual", "visuals", "artwork", "graphic")
+        if not any(word in lower for word in removal_words) or not any(word in lower for word in image_words):
+            return None
+
+        platforms: list[str] = []
+        for candidate in ("instagram", "facebook", "linkedin", "threads", "pinterest", "twitter"):
+            if re.search(rf"\b{re.escape(candidate)}\b", lower):
+                platforms.append(candidate)
+        if re.search(r"(?<![\w/])x(?![\w/])", lower):
+            platforms.append("twitter")
+        platforms = list(dict.fromkeys(platforms))
+
+        indices = self._generator_post_indices([
+            match.group(1) for match in re.finditer(r"\bpost\s*#?(\d+)\b", lower)
+        ])
+        indices += self._generator_post_indices([
+            match.group(1) for match in re.finditer(r"\b(\d+)(?:st|nd|rd|th)?\s+post\b", lower)
+        ])
+        indices = list(dict.fromkeys(indices))
+
+        ui_posts = self._generator_ui_posts(session)
+        context = self._latest_message_context(session)
+        generator = context.get("generator") if isinstance(context.get("generator"), dict) else context
+        if any(phrase in lower for phrase in ("this post", "current post", "this image", "the image on this post")) and not indices:
+            focused = self._generator_post_indices([generator.get("focusedIndex")], zero_based=True)
+            indices = focused or ([ui_posts[0]["index"]] if ui_posts else [1])
+
+        remove_all = not platforms and not indices
+        return {
+            "remove_all": remove_all,
+            "platforms": platforms,
+            "post_indices": indices,
+            "preserve_content": True,
+        }
+
+    def _tool_remove_generated_images(self, session: AgentSession, input: dict[str, Any]) -> dict[str, Any]:
+        rows = self._latest_generated_post_rows(session)
+        if not rows:
+            raise HTTPException(status_code=422, detail="Generate a post first, then I can remove its images.")
+
+        raw_platforms = input.get("platforms") or []
+        if isinstance(raw_platforms, str):
+            raw_platforms = [p.strip() for p in raw_platforms.split(",") if p.strip()]
+        platforms = [self._normalize_generator_platform(p) for p in raw_platforms]
+        platforms = list(dict.fromkeys(p for p in platforms if p))
+
+        indices = self._generator_post_indices(input.get("post_indices") or input.get("post_index"))
+        if not indices:
+            indices = self._generator_post_indices(input.get("draft_indices") or input.get("draft_index"), zero_based=True)
+
+        selected: list[tuple[int, dict[str, Any]]] = []
+        for index, row in enumerate(rows, start=1):
+            platform = self._normalize_generator_platform(row.get("platform"))
+            if indices and index not in indices:
+                continue
+            if platforms and platform not in platforms:
+                continue
+            selected.append((index, row))
+        if (indices or platforms) and not selected:
+            raise HTTPException(status_code=422, detail="That post is not in the current generated preview.")
+
+        removed_posts = [{
+            "index": index,
+            "platform": self._normalize_generator_platform(row.get("platform")),
+            "text": row.get("text"),
+            "hashtags": row.get("hashtags", []),
+        } for index, row in selected]
+        return {
+            "images_removed": True,
+            "image_removal": True,
+            "remove_images": True,
+            "preserve_content": True,
+            "remove_all": not platforms and not indices,
+            "platforms": list(dict.fromkeys(post["platform"] for post in removed_posts if post["platform"])),
+            "post_indices": [post["index"] for post in removed_posts],
+            "removed_count": len(selected),
+            "include_images": False,
+            "results": [{**row, "images": [], "images_removed": True} for _, row in selected],
+            "removed_posts": removed_posts,
         }
 
     def _tool_edit_image_layers(self, session: AgentSession, input: dict[str, Any]) -> dict[str, Any]:
@@ -1144,6 +1306,9 @@ class AgentService:
             msg = self._add_message(session, role="assistant", kind="ask", content=f"Please provide the exact date/time to schedule post #{post_id} (ISO format preferred). I'll show a preview and require confirmation before scheduling.", payload={"requires_confirmation": True, "post_id": post_id})
             return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=[f"Schedule post {post_id} at 2026-12-10T09:00:00Z"], context={"requires_confirmation": True})
         if session.module == "generator":
+            removal = self._generator_remove_images_intent(session, text)
+            if removal is not None:
+                return self._execute_safe_tool(session, "remove_generated_images", removal, user_message_id, idempotency_key)
             if self._llm_available():
                 return self._planned_response_generator(session, text, user_message_id, idempotency_key)
             msg = self._add_message(session, role="assistant", kind="error", content="The AI provider is not configured, so I can't generate or edit a post right now. Configure an AI provider, then try again.", payload={"module": "generator", "provider_available": False})
@@ -1376,6 +1541,7 @@ class AgentService:
             }
         else:
             context["current_generated_preview"] = None
+        context["current_preview_posts"] = self._generator_ui_posts(session)
         return context
 
     def _llm_generator_response(self, session: AgentSession, text: str) -> dict[str, Any]:
@@ -1387,12 +1553,16 @@ class AgentService:
             "question when an essential detail is missing. Do not ask for details already present. "
             "Use generate_social_posts for new captions and hashtags. Use revise_social_posts to "
             "change an existing generated caption; never claim a change happened without the tool. "
-            "Set include_images=true when the user requests an image or visual; the app will then "
+            "Use remove_generated_images when the user asks to remove, clear, drop, or delete generated "
+            "images/media from the current posts; it preserves captions, hashtags, and settings, and must "
+            "never generate new posts or images. Its input accepts remove_all, platforms, and post_indices "
+            "(1-based); use only the requested targets. "
+            "Set include_images=true only when the user asks to add an image or visual; the app will then "
             "call its existing image generation pipeline and show the result for review. Do not claim "
             "images were created before that pipeline succeeds. This module cannot publish or schedule. "
             "Platforms must be selected from: instagram, facebook, twitter, linkedin, threads, pinterest. "
             "Tone must be one of: professional, casual, funny, inspirational, bold, friendly, informative, promotional. "
-            "Supported tools: generate_social_posts, revise_social_posts, get_context. "
+            "Supported tools: generate_social_posts, revise_social_posts, remove_generated_images, get_context. "
             "Return ONLY JSON with assistant_message (string), tool_call (object|null), "
             "clarifying_question (boolean), suggested_prompts (array of strings). "
             "Tool call shape: {\"name\": string, \"input\": object, \"reason\": string}."
@@ -1564,7 +1734,7 @@ class AgentService:
             name = str(tool_call["name"])
             tool = self.tools.get(name)
             tool_input = tool_call.get("input") if isinstance(tool_call.get("input"), dict) else {}
-            if tool is None or name not in {"generate_social_posts", "revise_social_posts", "get_context"}:
+            if tool is None or name not in {"generate_social_posts", "revise_social_posts", "remove_generated_images", "get_context"}:
                 msg = self._add_message(session, role="assistant", kind="ask", content=msg_text or "I can't perform that action here. What kind of social post would you like me to create?", payload={"invalid_tool": name})
                 return AgentResponse(kind="ask", session=session, message=msg, messages=[msg], suggested_prompts=suggestions, context={"module": "generator"})
             return self._execute_safe_tool(session, name, tool_input, user_message_id, idempotency_key)
@@ -1937,6 +2107,11 @@ class AgentService:
         if tool_name == "revise_social_posts":
             count = len(result.get("results") or [])
             return f"Updated {count} caption preview{'s' if count != 1 else ''}. Review the changes before saving or scheduling."
+        if tool_name == "remove_generated_images":
+            count = int(result.get("removed_count") or 0)
+            platforms = result.get("platforms") or []
+            target = f" on {', '.join(platforms)}" if platforms else ""
+            return f"Removed the generated image(s) from {count} post preview{'s' if count != 1 else ''}{target}. Captions, hashtags, and settings were left unchanged."
         if tool_name == "create_content_plan":
             return f"Created plan #{result.get('plan_id')} ({result.get('name')}) with {result.get('total_topics', 0)} topics for {', '.join(result.get('platforms', []))}. I can generate posts next, but I’ll need your confirmation before generation."
         if tool_name == "create_autopilot_rule":

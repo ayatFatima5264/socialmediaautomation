@@ -6,6 +6,7 @@ import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import ResetPassword from './pages/ResetPassword.jsx'
+import VerifyEmail from './pages/VerifyEmail.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Analytics from './pages/Analytics.jsx'
 import Billing from './pages/Billing.jsx'
@@ -65,6 +66,14 @@ function ProtectedRoute({ children }) {
   if (loading) {
     return <FullScreenLoader message="Checking authentication…" />
   }
+  if (user && user.email_verified === false) {
+    return (
+      <Navigate
+        to={`/verify-email?email=${encodeURIComponent(user.email)}`}
+        replace
+      />
+    )
+  }
   return user ? children : <Navigate to="/login" replace />
 }
 
@@ -114,6 +123,7 @@ export default function App() {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
 
       {/* ---- Onboarding wizard (first login, before the dashboard) ------ */}
       <Route

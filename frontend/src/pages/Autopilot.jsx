@@ -157,6 +157,7 @@ export default function Autopilot() {
   const [loading, setLoading] = useState(true)
   const [composer, setComposer] = useState('')
   const [showEmoji, setShowEmoji] = useState(false)
+  const [showManage, setShowManage] = useState(false)
   const agentRef = useRef(null)
   const composerRef = useRef(null)
 
@@ -180,16 +181,6 @@ export default function Autopilot() {
   const paused = useMemo(() => automations.filter((a) => a.status === 'paused'), [automations])
   const drafts = useMemo(() => automations.filter((a) => a.status === 'draft'), [automations])
   const nextRuns = useMemo(() => active.filter((a) => a.next_run_at).sort((a, b) => new Date(a.next_run_at) - new Date(b.next_run_at)).slice(0, 3), [active])
-  const quickStats = useMemo(() => {
-    const stats = []
-    if (automations.length) stats.push({ label: 'Automations', value: String(automations.length) })
-    if (active.length) stats.push({ label: 'Active now', value: String(active.length) })
-    const due = active.filter((a) => a.next_run_at).length
-    if (due) stats.push({ label: 'Scheduled next', value: String(due) })
-    const pending = automations.reduce((n, a) => n + (a.runs || []).filter((r) => r.status === 'awaiting_approval').length, 0)
-    if (pending) stats.push({ label: 'Needs review', value: String(pending) })
-    return stats
-  }, [automations, active])
 
   function handleSuggestion(prompt) {
     setComposer('')
@@ -233,7 +224,7 @@ export default function Autopilot() {
     <div className="relative mx-auto max-w-[1480px] pb-6">
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-72 bg-[radial-gradient(ellipse_at_top,rgba(124,92,255,0.16),transparent_55%),radial-gradient(ellipse_at_80%_10%,rgba(37,131,255,0.12),transparent_45%)]" />
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,.72fr)]">
-        <div className="space-y-4">
+        <div className="min-w-0">
           <section className="overflow-hidden rounded-3xl border border-[#6C3BFF]/12 bg-white/90 shadow-[0_10px_40px_-20px_rgba(47,39,104,0.35)] backdrop-blur">
             <div className="px-5 pb-5 pt-5 sm:px-7 sm:pt-6">
               <div className="mx-auto max-w-3xl text-center">
@@ -259,33 +250,43 @@ export default function Autopilot() {
                 ))}
               </div>
 
-              <div className="relative mt-5 rounded-2xl border border-[#6C3BFF]/15 bg-white p-2 shadow-[0_8px_24px_-18px_rgba(91,61,255,0.55)]">
-                <div className="flex items-end gap-2">
-                  <button type="button" title="Add attachment (coming soon)" onClick={() => setError('Attachments are not available in Autopilot chat yet. Describe what you need and Xelobot will help.')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-gray-200 text-gray-500 transition hover:border-[#6C3BFF]/30 hover:bg-[#F7F8FC] hover:text-[#6C3BFF]" aria-label="Add attachment">
-                    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="m15 8-6.5 6.5a2.1 2.1 0 1 0 3 3L18 11a3.5 3.5 0 1 0-5-5L6.2 12.9a5 5 0 0 0 7 7L19 14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
-                  </button>
-                  <textarea ref={composerRef} value={composer} onChange={(e) => setComposer(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendComposer() } }} rows={2} placeholder="Tell Xelobot what you want..." className="min-h-[52px] flex-1 resize-none rounded-xl border-0 bg-transparent px-2 py-2 text-sm text-[#0B1024] outline-none placeholder:text-gray-400" aria-label="Autopilot message" />
-                  <div className="relative">
-                    <button type="button" title="Insert emoji" onClick={() => setShowEmoji((v) => !v)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-gray-200 text-gray-500 transition hover:border-[#6C3BFF]/30 hover:bg-[#F7F8FC]" aria-label="Insert emoji" aria-expanded={showEmoji}>
-                      <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5"><circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.6" /><path d="M9 10h.01M15 10h.01M9 14c1.8 1.8 4.2 1.8 6 0" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
-                    </button>
-                    {showEmoji && (
-                      <div className="absolute bottom-12 right-0 z-10 flex gap-1 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
-                        {QUICK_EMOJIS.map((e) => <button key={e} type="button" onClick={() => { setComposer((v) => v + e); setShowEmoji(false); composerRef.current?.focus() }} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[#F7F8FC]">{e}</button>)}
-                      </div>
-                    )}
+              <div className="mt-6 border-t border-gray-100 pt-5">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-[#0B1024]">Conversation</h2>
+                    <p className="text-xs text-gray-500">Your chat with Xelobot stays here as you work.</p>
                   </div>
-                  <button type="button" onClick={sendComposer} disabled={!composer.trim()} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-[#6C3BFF] to-[#2583FF] px-4 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgba(91,61,255,0.9)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">
-                    <span>Send</span>
-                    <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4"><path d="M5 12h12m-5-4 4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  </button>
+                  <span className="text-[11px] text-gray-400">Autopilot workspace</span>
                 </div>
-                <p className="px-2 pb-1 pt-2 text-[11px] text-gray-500">Xelobot uses your connected accounts and asks before sensitive actions.</p>
+                <AgentPanel ref={agentRef} module="autopilot" title="Autopilot Chat" context={context} onActionComplete={refresh} showQuickPrompts={false} showComposer={false} showHeader={false} className="min-h-0 border-0 bg-transparent rounded-none overflow-visible [&>div[aria-live=polite]]:max-h-[420px] [&>div[aria-live=polite]]:overflow-auto [&>div[aria-live=polite]]:px-0 [&>div[aria-live=polite]]:py-1" />
+
+                <div className="relative mt-4 rounded-2xl border border-[#6C3BFF]/15 bg-white p-2 shadow-[0_8px_24px_-18px_rgba(91,61,255,0.55)]">
+                  <div className="flex items-end gap-2">
+                    <button type="button" title="Add attachment (coming soon)" onClick={() => setError('Attachments are not available in Autopilot chat yet. Describe what you need and Xelobot will help.')} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-gray-200 text-gray-500 transition hover:border-[#6C3BFF]/30 hover:bg-[#F7F8FC] hover:text-[#6C3BFF]" aria-label="Add attachment">
+                      <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5"><path d="m15 8-6.5 6.5a2.1 2.1 0 1 0 3 3L18 11a3.5 3.5 0 1 0-5-5L6.2 12.9a5 5 0 0 0 7 7L19 14" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>
+                    </button>
+                    <textarea ref={composerRef} value={composer} onChange={(e) => setComposer(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendComposer() } }} rows={2} placeholder="Tell Xelobot what you want..." className="min-h-[52px] flex-1 resize-none rounded-xl border-0 bg-transparent px-2 py-2 text-sm text-[#0B1024] outline-none placeholder:text-gray-400" aria-label="Autopilot message" />
+                    <div className="relative">
+                      <button type="button" title="Insert emoji" onClick={() => setShowEmoji((v) => !v)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-gray-200 text-gray-500 transition hover:border-[#6C3BFF]/30 hover:bg-[#F7F8FC]" aria-label="Insert emoji" aria-expanded={showEmoji}>
+                        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5"><circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="1.6" /><path d="M9 10h.01M15 10h.01M9 14c1.8 1.8 4.2 1.8 6 0" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                      </button>
+                      {showEmoji && (
+                        <div className="absolute bottom-12 right-0 z-10 flex gap-1 rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
+                          {QUICK_EMOJIS.map((e) => <button key={e} type="button" onClick={() => { setComposer((v) => v + e); setShowEmoji(false); composerRef.current?.focus() }} className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[#F7F8FC]">{e}</button>)}
+                        </div>
+                      )}
+                    </div>
+                    <button type="button" onClick={sendComposer} disabled={!composer.trim()} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-[#6C3BFF] to-[#2583FF] px-4 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgba(91,61,255,0.9)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50">
+                      <span>Send</span>
+                      <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4"><path d="M5 12h12m-5-4 4 4-4 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                    </button>
+                  </div>
+                  <p className="px-2 pb-1 pt-2 text-[11px] text-gray-500">Xelobot uses your connected accounts and asks before sensitive actions.</p>
+                </div>
+                {error && <div role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
               </div>
             </div>
           </section>
-
-          <AgentPanel ref={agentRef} module="autopilot" title="Autopilot Chat" context={context} onActionComplete={refresh} showQuickPrompts={false} showComposer={false} showHeader={false} className="min-h-[320px] bg-white/90 shadow-[0_10px_40px_-24px_rgba(47,39,104,0.35)]" />
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-4 xl:self-start">
@@ -296,7 +297,7 @@ export default function Autopilot() {
                 <h2 className="mt-1 text-lg font-semibold text-[#0B1024]">Your Automations</h2>
                 <p className="mt-1 text-xs text-gray-500">Real automation status from your Autopilot workspace.</p>
               </div>
-              <a href="#automation-details" className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-[#0B1024] transition hover:border-[#6C3BFF]/30 hover:text-[#6C3BFF]">View All</a>
+              <button type="button" onClick={() => setShowManage((v) => !v)} className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-[#0B1024] transition hover:border-[#6C3BFF]/30 hover:text-[#6C3BFF]">{showManage ? 'Hide' : 'Manage'}</button>
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-2">
@@ -311,7 +312,7 @@ export default function Autopilot() {
                 {!loading && nextRuns.length === 0 && <div className="rounded-xl border border-dashed border-gray-200 bg-[#FAFAFD] p-3 text-xs text-gray-500">No upcoming runs scheduled. Active automations will appear here.</div>}
                 {nextRuns.map((a) => (
                   <div key={a.id} className="flex items-start justify-between gap-3 rounded-xl border border-gray-100 bg-[#FAFAFD] px-3 py-2.5">
-                    <div className="min-w-0"><p className="truncate text-sm font-medium text-[#0B1024]">{a.name}</p><p className="mt-0.5 text-[11px] text-gray-500">{a.platforms.join(' · ') || 'No platforms set'}</p></div>
+                    <div className="min-w-0"><p className="truncate text-sm font-medium text-[#0B1024]">{a.name}</p><p className="mt-0.5 text-[11px] text-gray-500">{a.platforms.join(' • ') || 'No platforms set'}</p></div>
                     <span className="shrink-0 rounded-full bg-[#6C3BFF]/10 px-2 py-1 text-[10px] font-semibold text-[#6C3BFF]">{shortDate(a.next_run_at)}</span>
                   </div>
                 ))}
@@ -323,17 +324,18 @@ export default function Autopilot() {
             </button>
           </section>
 
-          {quickStats.length > 0 && (
+          {showManage && (
             <section className="rounded-3xl border border-gray-200 bg-white/90 p-5 shadow-[0_10px_40px_-24px_rgba(47,39,104,0.35)]">
-              <h3 className="text-sm font-semibold text-[#0B1024]">Quick Stats</h3>
-              <p className="mt-1 text-xs text-gray-500">Based on your current Autopilot data.</p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {quickStats.map((s) => (
-                  <div key={s.label} className="rounded-2xl border border-gray-100 bg-[#FAFAFD] p-3">
-                    <div className="text-lg font-bold text-[#0B1024]">{s.value}</div>
-                    <div className="mt-0.5 text-[11px] text-gray-500">{s.label}</div>
-                  </div>
-                ))}
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#0B1024]">Manage automations</h3>
+                  <p className="mt-1 text-xs text-gray-500">Review drafts, approvals, runs, and activity.</p>
+                </div>
+              </div>
+              <div className="mt-4 space-y-3">
+                {loading && <p className="text-sm text-gray-500">Loading automation status...</p>}
+                {!loading && automations.length === 0 && <div className="rounded-2xl border border-dashed border-gray-300 bg-[#FAFAFD] p-4 text-sm text-gray-600">No automation drafts yet. Use a suggestion or tell Xelobot what you want to manage.</div>}
+                {automations.map((automation) => <AutomationCard key={automation.id} automation={automation} plan={plans[automation.preview_plan_id]} onRefresh={refresh} busy={!!busyKey} runAction={runAction} onActivate={activate} />)}
               </div>
             </section>
           )}
@@ -348,19 +350,6 @@ export default function Autopilot() {
             </div>
           </section>
         </aside>
-      </div>
-
-      <div id="automation-details" className="mt-6 space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-semibold text-[#0B1024]">Automation details</h2>
-            <p className="text-sm text-gray-500">Manage drafts, approvals, runs, and activity history.</p>
-          </div>
-        </div>
-        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-        {loading && <p className="text-sm text-gray-500">Loading automation status...</p>}
-        {!loading && automations.length === 0 && <div className="rounded-2xl border border-dashed border-gray-300 bg-white p-5 text-sm text-gray-600">No automation drafts yet. Use a suggestion above or tell Xelobot what you want to manage.</div>}
-        {automations.map((automation) => <AutomationCard key={automation.id} automation={automation} plan={plans[automation.preview_plan_id]} onRefresh={refresh} busy={!!busyKey} runAction={runAction} onActivate={activate} />)}
       </div>
     </div>
   )

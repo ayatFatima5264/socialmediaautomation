@@ -12,7 +12,7 @@ import logging
 from datetime import timedelta
 
 from fastapi import HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import not_, select, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -80,6 +80,51 @@ def _claim_post(db: Session, post_id: int, *, scheduled_only: bool) -> Post | No
     return post
 
 
+
+
+def _resolve_account_for_post(db: Session, post: Post, platform: Platform) -> SocialAccount | None:
+    """Resolve the connected account for a post.
+
+    LinkedIn supports multiple destinations; select by explicit platform_options.
+    Never fall back from company page to personal profile.
+    """
+    if platform == Platform.linkedin:
+        opts = post.platform_options if isinstance(post.platform_options, dict) else {}
+        li = opts.get("linkedin") if isinstance(opts.get("linkedin"), dict) else {}
+        destination = str(li.get("destination") or "personal").lower().strip()
+        if destination == "organization":
+            org_id = str(li.get("organization_id") or "").strip()
+            if org_id.startswith("urn:li:organization:"):
+                org_id = org_id.rsplit(":", 1)[-1]
+            if not org_id:
+                return None
+            return db.scalars(
+                select(SocialAccount).where(
+                    SocialAccount.user_id == post.user_id,
+                    SocialAccount.platform == platform.value,
+                    SocialAccount.account_id == f"org:{org_id}",
+                )
+            ).first()
+        # personal (default / legacy)
+        personal = db.scalars(
+            select(SocialAccount).where(
+                SocialAccount.user_id == post.user_id,
+                SocialAccount.platform == platform.value,
+                not_(SocialAccount.account_id.like("org:%")),
+            )
+        ).first()
+        if personal is not None:
+            return personal
+        # Legacy fallback only if there is exactly one LinkedIn row total.
+        rows = list(db.scalars(select(SocialAccount).where(SocialAccount.user_id == post.user_id, SocialAccount.platform == platform.value)).all())
+        return rows[0] if len(rows) == 1 else None
+
+    return db.scalars(
+        select(SocialAccount).where(
+            SocialAccount.user_id == post.user_id,
+            SocialAccount.platform == platform.value,
+        )
+    ).first()
 async def publish_post(db: Session, post: Post, *, scheduled_only: bool = False, confirm_uncertain: bool = False) -> Post:
     """Publish a single post using an atomic claim and current account checks.
 
@@ -103,12 +148,7 @@ async def publish_post(db: Session, post: Post, *, scheduled_only: bool = False,
 
     try:
         platform = Platform(post.platform)
-        account = db.scalars(
-            select(SocialAccount).where(
-                SocialAccount.user_id == post.user_id,
-                SocialAccount.platform == platform.value,
-            )
-        ).first()
+        account = _resolve_account_for_post(db, post, platform)
         autopilot_run = db.scalars(
             select(AutopilotRun).where(AutopilotRun.plan_id == post.plan_id)
         ).first() if post.plan_id else None
@@ -127,7 +167,13 @@ async def publish_post(db: Session, post: Post, *, scheduled_only: bool = False,
             result = PublishResult(success=False, error="Autopilot post is not approved for publishing.")
         elif account is None:
             if autopilot_run:
-                result = PublishResult(success=False, error=f"The {platform.value} account is no longer connected.")
+                result = PublishResult(success=False, error=f"The {platform.value} account/destination is no longer connected.")
+            elif platform == Platform.linkedin:
+                # Never simulate LinkedIn publishes; destination must be explicitly connected.
+                result = PublishResult(
+                    success=False,
+                    error="LinkedIn destination is not connected. Connect the selected personal profile or Company Page first.",
+                )
             else:
                 # Preserve local preview/testing workflows, but persist and
                 # report their outcome as simulated rather than published.

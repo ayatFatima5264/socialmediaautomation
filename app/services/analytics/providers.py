@@ -531,19 +531,43 @@ async def fetch_threads(account: SocialAccount, days: int) -> AnalyticsFetch:
 # LinkedIn
 # ---------------------------------------------------------------------------
 async def fetch_linkedin(account: SocialAccount, days: int) -> AnalyticsFetch:
-    """Member analytics are not exposed by the granted scopes.
+    """LinkedIn analytics by destination.
 
-    The connected token carries OpenID + w_member_social only. LinkedIn's
-    organization share statistics need `r_organization_social` and a company
-    page; inventing a number here would be worse than saying so.
+    Personal profile: member-level analytics are not available via current member scopes.
+    Company Page: requires organization scopes/app access; this implementation reports
+    unavailable with exact reason when org analytics endpoints are not accessible.
     """
     result = AnalyticsFetch(platform="linkedin")
+    is_org = str(account.account_id or "").startswith("org:")
+    if not is_org:
+        reason = (
+            "LinkedIn personal profile analytics are not available with the current LinkedIn member scopes. "
+            "Connect a Company Page destination for organization analytics (requires approved LinkedIn organization access/scopes)."
+        )
+        result.unavailable.append(Unavailable("linkedin_personal_analytics", reason))
+        result.error = reason
+        return result
+
+    granted = set((account.scopes or "").split())
+    missing = [s for s in ("r_organization_social",) if s not in granted]
+    if missing:
+        reason = (
+            "LinkedIn Company Page analytics unavailable: missing required scope(s): "
+            + ", ".join(missing)
+            + ". Reconnect LinkedIn Company Page after granting organization scopes."
+        )
+        result.unavailable.append(Unavailable("linkedin_org_analytics", reason))
+        result.error = reason
+        return result
+
+    # Org analytics endpoint availability depends on LinkedIn product access.
+    # Do not fake metrics; return explicit unavailable reason when not accessible.
     reason = (
-        "LinkedIn analytics require an organization page and the "
-        "r_organization_social scope. This connection has member posting "
-        "permission only, so no analytics are available."
+        "LinkedIn Company Page analytics endpoint is not enabled in this build yet for the available LinkedIn product access. "
+        "Destination is connected; posting can be verified separately. "
+        "If LinkedIn provides organization analytics access for this app, implement the specific organization statistics endpoints next."
     )
-    result.unavailable.append(Unavailable("linkedin_analytics", reason))
+    result.unavailable.append(Unavailable("linkedin_org_analytics", reason))
     result.error = reason
     return result
 

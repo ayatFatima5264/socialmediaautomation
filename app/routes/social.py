@@ -1,4 +1,4 @@
-"""Social Accounts management API (user-scoped).
+﻿"""Social Accounts management API (user-scoped).
 
     GET    /api/social/accounts          — overview: accounts + summary
     GET    /api/social/{platform}         — one connected account (404 if none)
@@ -35,7 +35,7 @@ from app.schemas.social_account import (
     SetDefaultBoardRequest,
     SocialAccountRead,
 )
-from app.services.social_accounts import pinterest_boards, service
+from app.services.social_accounts import linkedin_destinations, pinterest_boards, service
 from app.services.social_accounts.service import ConnectError
 
 router = APIRouter(prefix="/api/social", tags=["social-accounts"])
@@ -162,6 +162,18 @@ def pinterest_clear_default_board(
     )
 
 
+@router.get("/linkedin/destinations")
+async def linkedin_destinations_list(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """List selectable LinkedIn publishing destinations (personal + Company Pages)."""
+    try:
+        return await linkedin_destinations.list_destinations(db, user)
+    except ConnectError as exc:
+        raise _handle(exc) from exc
+
+
 @router.get("/{platform}", response_model=SocialAccountRead)
 def get_one(
     platform: Platform,
@@ -180,16 +192,17 @@ def get_one(
 @router.post("/{platform}/connect", response_model=ApiResponse)
 def connect(
     platform: Platform,
+    intent: str | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ApiResponse:
     """Begin connecting a platform.
 
-    Returns an `authorize_url` for the client to redirect to (real OAuth), or a
-    completed `account` when a dev simulated connect ran inline.
+    For LinkedIn, `intent` may be `personal` or `organization`.
+    Returns an `authorize_url` for the client to redirect to (real OAuth).
     """
     try:
-        result = service.start_connect(db, user, platform)
+        result = service.start_connect(db, user, platform, intent=intent)
     except ConnectError as exc:
         raise _handle(exc) from exc
 
@@ -209,11 +222,12 @@ def connect(
 @router.delete("/{platform}", response_model=ApiResponse)
 def disconnect(
     platform: Platform,
+    account_id: str | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ApiResponse:
     try:
-        service.disconnect(db, user, platform)
+        service.disconnect(db, user, platform, account_id=account_id)
     except ConnectError as exc:
         raise _handle(exc) from exc
     return ApiResponse(
@@ -224,11 +238,12 @@ def disconnect(
 @router.post("/{platform}/refresh", response_model=ApiResponse)
 async def refresh(
     platform: Platform,
+    account_id: str | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> ApiResponse:
     try:
-        account = await service.refresh_account(db, user, platform)
+        account = await service.refresh_account(db, user, platform, account_id=account_id)
     except ConnectError as exc:
         raise _handle(exc) from exc
     return ApiResponse(
