@@ -14,6 +14,7 @@ from app.models.contact_message import ContactMessage
 from app.models.content_plan import ContentPlan, PlannerSettings
 from app.models.media_asset import MediaAsset
 from app.models.music_track import MusicTrack
+from app.models.oauth_state import OAuthStateNonce
 from app.models.pending_connection import PendingConnection
 from app.models.post import Post
 from app.models.social_account import SocialAccount
@@ -37,6 +38,7 @@ __all__ = [
     "SocialAccount",
     "MediaAsset",
     "PendingConnection",
+    "OAuthStateNonce",
     "BusinessProfile",
     "AutopilotAutomation",
     "AutopilotRun",

@@ -40,6 +40,7 @@ from app.models.campaign_asset import CampaignAsset
 from app.models.content_plan import ContentPlan, PlannerSettings
 from app.models.media_asset import MediaAsset
 from app.models.music_track import MusicTrack
+from app.models.oauth_state import OAuthStateNonce
 from app.models.pending_connection import PendingConnection
 from app.models.agent import AgentAction, AgentAuditLog, AgentMessage, AgentSession
 from app.models.post import Post
@@ -85,6 +86,7 @@ _USER_OWNED = (
     BusinessProfile,
     MediaAsset,
     PendingConnection,
+    OAuthStateNonce,
     # ---- Analytics / billing / autopilot ---------------------------------
     # Analytics rows reference posts/social accounts and subscriptions/events
     # reference users; remove them before the referenced rows disappear.

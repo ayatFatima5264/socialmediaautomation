@@ -39,6 +39,8 @@ def create(
         user_id=user_id,
         platform=platform.value,
         access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+        scopes=raw_scope(tokens),
         token_expires_at=expires_at,
         candidates=json.dumps([asdict(c) for c in candidates]),
     )
@@ -63,11 +65,27 @@ def candidates_of(row: PendingConnection) -> list[ProfileInfo]:
     return [ProfileInfo(**c) for c in json.loads(row.candidates)]
 
 
+def raw_scope(tokens: OAuthTokens) -> str | None:
+    """Normalize the provider's granted scope string without inventing scopes."""
+    scope = tokens.raw.get("scope")
+    if isinstance(scope, (list, tuple, set)):
+        return " ".join(str(item).strip() for item in scope if str(item).strip()) or None
+    if scope is None:
+        return None
+    text = str(scope).strip()
+    return text or None
+
+
 def tokens_of(row: PendingConnection) -> OAuthTokens:
     expires_in = None
     if row.token_expires_at is not None:
         expires_in = max(0, int((row.token_expires_at - utcnow()).total_seconds()))
-    return OAuthTokens(access_token=row.access_token, expires_in=expires_in)
+    return OAuthTokens(
+        access_token=row.access_token,
+        refresh_token=row.refresh_token,
+        expires_in=expires_in,
+        raw={"scope": row.scopes} if row.scopes else {},
+    )
 
 
 def delete(db: Session, row: PendingConnection) -> None:

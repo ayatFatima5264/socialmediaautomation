@@ -81,6 +81,29 @@ async def exchange_for_long_lived_token(short_token: str) -> tuple[str, int | No
     return data["access_token"], data.get("expires_in")
 
 
+async def granted_permissions(access_token: str) -> str | None:
+    """Read the permissions actually granted to a Meta user token.
+
+    Meta's token exchange does not return a `scope` field, so assuming the
+    requested scopes were all approved would hide declined permissions from
+    the re-authorization check. `/me/permissions` reports the truth; an
+    unreadable response returns None rather than inventing scopes.
+    """
+    try:
+        async with httpx.AsyncClient(timeout=settings.ai_request_timeout) as client:
+            data = await _get(client, "me/permissions", {"access_token": access_token})
+    except GraphAPIError:
+        return None
+    permissions = [
+        str(item["permission"]).strip()
+        for item in (data.get("data") or [])
+        if isinstance(item, dict)
+        and str(item.get("status", "")).lower() == "granted"
+        and item.get("permission")
+    ]
+    return ",".join(dict.fromkeys(permissions)) or None
+
+
 async def get_user_id(access_token: str) -> str | None:
     """The app-scoped Facebook user id behind this token, or None.
 

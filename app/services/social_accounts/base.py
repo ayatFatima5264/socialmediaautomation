@@ -16,11 +16,15 @@ import hashlib
 import logging
 import secrets
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
 import httpx
 
 from app.config import settings
+
+if TYPE_CHECKING:
+    from app.models.social_account import SocialAccount
 from app.schemas.post import Platform
 
 logger = logging.getLogger(__name__)
@@ -116,6 +120,10 @@ class OAuthProvider:
     # refresh), for providers that need one — e.g. Pinterest's
     # `continuous_refresh`. Empty for everyone else, so nothing changes.
     token_params: dict[str, str] = {}
+
+    def required_scopes_for(self, account: "SocialAccount") -> list[str]:
+        """Required scopes for a stored account (overridable per destination)."""
+        return list(self.required_scopes)
 
     # ---- authorize -------------------------------------------------------
     def authorize_url(self, *, state: str, code_challenge: str | None = None) -> str:

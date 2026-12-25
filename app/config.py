@@ -6,6 +6,7 @@ without touching code: set AI_PROVIDER=groq|mock in your .env.
 from __future__ import annotations
 
 import json
+import os
 from functools import lru_cache
 
 from pydantic import AliasChoices, Field, field_validator
@@ -42,6 +43,11 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    # "development" locally, "production" on the deployed host. Render also
+    # sets RENDER=true automatically, so a deploy is recognized even if
+    # ENVIRONMENT was not set explicitly.
+    environment: str = "development"
 
     # ---- AI provider selection -------------------------------------------
     # Primary provider ai_service uses. Real free options:
@@ -282,15 +288,20 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24  # 1 day
     # How long a password-reset link stays valid.
     password_reset_expire_minutes: int = 30
+    # Dedicated secret for signing OAuth `state` and the one-time browser
+    # binding cookie. Must differ from jwt_secret so a login token can never
+    # double as an authorization state. Required in production.
+    oauth_state_secret: str | None = None
 
     # ---- OAuth token encryption at rest ----------------------------------
-    # Fernet key(s) protecting the access/refresh tokens in `social_accounts`.
+    # Fernet key(s) protecting the access/refresh tokens in `social_accounts`
+    # and `pending_connections`.
     # Generate one with:
     #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     # Comma-separated for key rotation: the first key encrypts, all of them are
     # tried when decrypting, so old rows keep working until they are rewritten.
-    # Unset means tokens are stored in plaintext (the pre-encryption behaviour),
-    # which keeps a deploy that has not set it yet from losing every connection.
+    # Unset is allowed only in development/tests; production refuses to store
+    # tokens in plaintext and fails closed at startup.
     token_encryption_key: str | None = None
 
     # ---- Email (SMTP) — password reset & transactional mail --------------
@@ -508,9 +519,79 @@ class Settings(BaseSettings):
             getattr(self, f"{platform}_client_secret", None),
         )
 
+    @property
+    def is_production(self) -> bool:
+        """True on a deployed host, whether signaled by ENVIRONMENT or Render."""
+        return self.environment.strip().lower() in {"production", "prod"} or os.getenv(
+            "RENDER", ""
+        ).strip().lower() in {"1", "true", "yes"}
+
     def callback_url(self, platform: str) -> str:
         """The exact redirect URI to register in the platform's portal."""
         return f"{self.backend_url}/api/auth/{platform}/callback"
+
+    def validate_production_config(self) -> None:
+        """Fail closed at startup if a production security setting is missing.
+
+        Dev/test deployments keep the permissive fallbacks (plaintext tokens,
+        jwt_secret for OAuth state, localhost callback URLs). A deployed host
+        must supply real values; never invent them or silently downgrade.
+        """
+        if not self.is_production:
+            return
+
+        from app.core.crypto import validate_key
+
+        problems: list[str] = []
+        db_url = (self.database_url or "").strip()
+        if not db_url:
+            problems.append("DATABASE_URL is required in production")
+        elif db_url.lower().startswith("sqlite"):
+            problems.append(
+                "SQLite is not allowed in production; DATABASE_URL must be PostgreSQL"
+            )
+        elif not db_url.lower().startswith(
+            (
+                "postgresql://",
+                "postgres://",
+                "postgresql+psycopg://",
+                "postgresql+psycopg2://",
+            )
+        ):
+            problems.append("DATABASE_URL must be a PostgreSQL URL in production")
+        key_error = validate_key()
+        if key_error:
+            problems.append(key_error)
+        jwt_secret = (self.jwt_secret or "").strip()
+        if not jwt_secret:
+            problems.append("JWT_SECRET is required in production")
+        elif jwt_secret in {"dev-secret-change-me", "change-me-in-production"}:
+            problems.append("JWT_SECRET is still a development placeholder")
+        state_secret = (self.oauth_state_secret or "").strip()
+        if not state_secret or "generate-a" in state_secret.lower():
+            problems.append("OAUTH_STATE_SECRET is required in production")
+        elif state_secret == jwt_secret:
+            problems.append("OAUTH_STATE_SECRET must differ from JWT_SECRET")
+
+        placeholders = ("yourdomain.com", "your-domain.com", "localhost", "127.0.0.1")
+        for name in (
+            "backend_url",
+            "frontend_url",
+            "meta_redirect_uri",
+            "instagram_redirect_uri",
+            "pinterest_redirect_uri",
+            "threads_redirect_uri",
+        ):
+            value = (getattr(self, name) or "").lower()
+            if any(marker in value for marker in placeholders):
+                problems.append(f"{name.upper()} still contains a placeholder domain")
+        if not (self.backend_url or "").startswith("https://"):
+            problems.append("BACKEND_URL must be an https URL in production")
+
+        if problems:
+            raise RuntimeError(
+                "Production configuration is incomplete: " + "; ".join(problems)
+            )
 
 
 @lru_cache

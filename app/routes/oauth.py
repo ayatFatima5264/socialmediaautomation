@@ -42,7 +42,7 @@ from app.config import settings
 from app.database import get_db
 from app.models.social_account import SocialAccount
 from app.schemas.post import Platform
-from app.services.social_accounts import meta_callbacks, service
+from app.services.social_accounts import meta_callbacks, oauth_state, service
 from app.services.social_accounts.base import OAuthError
 from app.services.social_accounts.registry import get_provider
 from app.services.social_accounts.service import ConnectError
@@ -53,7 +53,11 @@ router = APIRouter(prefix="/api/auth", tags=["oauth"])
 
 
 def _redirect(**params: str) -> RedirectResponse:
-    return RedirectResponse(f"{settings.frontend_url}/accounts?{urlencode(params)}")
+    redirect = RedirectResponse(
+        f"{settings.frontend_url}/accounts?{urlencode(params)}"
+    )
+    oauth_state.clear_state_cookie(redirect)
+    return redirect
 
 
 # ---------------------------------------------------------------------------
@@ -253,6 +257,7 @@ async def _signed_request_of(request: Request) -> str | None:
 
 @router.get("/{platform}/callback")
 async def oauth_callback(
+    request: Request,
     platform: str,
     code: str | None = Query(default=None),
     state: str | None = Query(default=None),
@@ -260,6 +265,7 @@ async def oauth_callback(
     error_description: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> RedirectResponse:
+    state_cookie = request.cookies.get(oauth_state.STATE_COOKIE_NAME)
     # The user denied consent, or the provider returned an error.
     if error:
         logger.info("OAuth %s error: %s", platform, error_description or error)
@@ -269,7 +275,9 @@ async def oauth_callback(
         return _redirect(error="missing_code", platform=platform)
 
     try:
-        result = await service.complete_callback(db, platform, code, state)
+        result = await service.complete_callback(
+            db, platform, code, state, state_cookie=state_cookie
+        )
     except (OAuthError, ConnectError) as exc:
         logger.warning("OAuth %s callback failed: %s", platform, exc)
         message = getattr(exc, "message", str(exc))

@@ -18,9 +18,19 @@ Local development (`BACKEND_URL=http://localhost:8000`):
 | Pinterest | `http://localhost:8000/api/auth/pinterest/callback`  | https://developers.pinterest.com |
 | Threads   | `http://localhost:8000/api/auth/threads/callback`    | https://developers.facebook.com |
 
-In production, set `BACKEND_URL=https://your-domain.com` and register the same
-paths on that host, e.g. `https://your-domain.com/api/auth/x/callback`. The URL
-is always `{BACKEND_URL}/api/auth/{platform}/callback`.
+Production uses the exact same paths on the real HTTPS backend origin supplied
+in the host environment (`BACKEND_URL`), and the exact redirect URIs already
+registered in each provider's dashboard:
+`{BACKEND_URL}/api/auth/{platform}/callback` (plus explicit `*_REDIRECT_URI`
+overrides when a portal requires a byte-for-byte match). No production URL is
+hardcoded or invented in this repo; `.env.production.example` and
+`.env.production` intentionally leave them blank. Startup refuses placeholder
+or `http://` values in production (`validate_production_config`).
+
+Local development keeps its own callbacks in `.env.example`
+(`BACKEND_URL=http://localhost:8000`). Do not point production provider
+dashboards at local callbacks or invent new ones — update the host environment
+to the registered domain instead.
 
 > Note: X (Twitter) uses the public slug **`x`** in the callback path, while the
 > app refers to it internally as `twitter`. Register `/api/auth/x/callback`.
@@ -32,6 +42,7 @@ returns a clear error on Connect — there is **no simulated/mock connect**; eve
 account is connected through real OAuth.
 
 ```dotenv
+# Local development only (see .env.production.example for the production template).
 # Public base URL of THIS backend — callback URLs derive from it.
 BACKEND_URL=http://localhost:8000
 
@@ -50,16 +61,22 @@ THREADS_CLIENT_ID=
 THREADS_CLIENT_SECRET=
 ```
 
-## OAuth scopes requested
+## OAuth scopes requested and required for publishing
 
-| Platform  | Scopes |
-|-----------|--------|
-| Facebook  | `public_profile`, `email`, `pages_show_list`, `pages_manage_posts` |
-| Instagram | `instagram_business_basic`, `instagram_business_content_publish` |
-| LinkedIn  | `openid`, `profile`, `email`, `w_member_social` |
-| X (Twitter) | `tweet.read`, `tweet.write`, `users.read`, `offline.access` (PKCE) |
-| Pinterest | `user_accounts:read`, `boards:read`, `boards:write`, `pins:read`, `pins:write` |
-| Threads   | `threads_basic`, `threads_content_publish` (both required) |
+| Platform  | Requested scopes | Required publishing scopes |
+|-----------|------------------|----------------------------|
+| Facebook  | `public_profile`, `email`, `pages_show_list`, `pages_manage_posts` | `pages_show_list`, `pages_manage_posts` |
+| Instagram | `instagram_basic`, `instagram_content_publish`, `instagram_manage_insights`, `pages_show_list`, `pages_read_engagement`, `business_management` | `instagram_basic`, `instagram_content_publish`, `pages_show_list`, `pages_read_engagement` |
+| LinkedIn  | `openid`, `profile`, `email`, `w_member_social` (+ `r_organization_admin`, `w_organization_social`, `r_organization_social` for Company Pages) | `openid`, `profile`, `w_member_social` (+ the three org scopes for `org:` destinations) |
+| X (Twitter) | `tweet.read`, `tweet.write`, `users.read`, `offline.access`, `media.write` (PKCE) | all five |
+| Pinterest | `user_accounts:read`, `boards:read`, `boards:write`, `pins:read`, `pins:write` | `boards:read`, `boards:write`, `pins:read`, `pins:write` |
+| Threads   | `threads_basic`, `threads_content_publish` | both |
+
+Granted scopes are recorded from what the provider actually returns (comma- and
+whitespace-separated formats are both parsed). Where Meta's token endpoint omits
+`scope`, the app reads `/me/permissions` rather than assuming every requested
+scope was approved. A missing required scope flags the account for
+re-authorization without disconnecting it.
 
 ## How the flow works
 
@@ -69,10 +86,22 @@ THREADS_CLIENT_SECRET=
    signed, short-lived `state` token, so no server session is needed.)
 2. **Consent** — the user approves on the provider, which redirects to
    `GET /api/auth/{platform}/callback?code=...&state=...`.
-3. **Exchange** — the backend verifies `state` (identifying the user and
-   guarding CSRF), swaps the `code` for tokens (Instagram/Threads additionally
-   exchange for a long-lived token), fetches the profile, and upserts the
-   account. Tokens are stored server-side and **never** returned by the API.
+3. **Exchange** — the backend verifies `state` (identifying the user, guarding
+   CSRF and rejecting replay via a one-time JTI nonce plus an HttpOnly browser
+   binding cookie), swaps the `code` for tokens, fetches the profile, and
+   upserts the account. Tokens are stored server-side and **never** returned by
+   the API.
+
+   Token lifecycle per provider:
+   - **Facebook / Instagram** — the short-lived code exchange is upgraded via
+     `GET /oauth/access_token?grant_type=fb_exchange_token` to a ~60-day
+     long-lived token. Renewal uses the same `fb_exchange_token` grant with the
+     long-lived access token (there is no separate refresh token); expiry is
+     updated from `expires_in` while scopes and `platform_user_id` are preserved.
+   - **Threads** — `th_exchange_token` for the long-lived token, then
+     `th_refresh_token` on the access token to renew it.
+   - **Pinterest / LinkedIn / X** — standard `refresh_token` grant (Pinterest
+     sends `continuous_refresh=true`).
 4. **Return** — the browser is bounced back to `/accounts?connected={platform}`
    (or `?error=...`) so the UI can show a toast.
 
@@ -373,8 +402,8 @@ Add these **exact** Valid OAuth Redirect URIs.
   http://localhost:8000/api/auth/instagram/callback
   ```
 
-For production, swap the host (e.g. `https://your-domain.com/...`) and add those
-too. HTTPS is required by Meta for non-localhost URLs.
+For production, register the same paths on the real HTTPS `BACKEND_URL` already
+configured on the host. HTTPS is required by Meta for non-localhost URLs.
 
 ## 4. Where to place App ID and App Secret
 
@@ -451,9 +480,33 @@ Connected facebook account @<name> (user N), token expires in <s>s
 
 - Access/refresh tokens are stored server-side and **never** returned by the
   API (`SocialAccountRead` omits them). The connect flow only takes secrets in.
-- The OAuth `state` is a signed, short-lived JWT carrying the user id (and PKCE
-  verifier where used), so the public callback can't be forged or replayed —
-  built-in CSRF protection.
-- Tokens are currently stored in plaintext in the DB. For production, encrypt
-  `access_token` / `refresh_token` at rest (Fernet or a KMS) — a marked
-  follow-up in `models/social_account.py`.
+- `access_token` and `refresh_token` on both `social_accounts` and
+  `pending_connections` are encrypted at rest with Fernet
+  (`TOKEN_ENCRYPTION_KEY`). Production fails closed at startup if the key is
+  missing or invalid; there is no plaintext fallback in production. Existing
+  plaintext rows are encrypted in place on startup and by migration `0011`.
+- The OAuth `state` is a signed, short-lived JWT (15 minutes) keyed by the
+  dedicated `OAUTH_STATE_SECRET` in production (distinct from `JWT_SECRET`). It
+  carries the user id, PKCE verifier where used, and a random JTI whose row in
+  `oauth_state_nonces` is consumed exactly once by the callback, alongside an
+  HttpOnly `xelobot_oauth_state` cookie bound to the same JTI and user. Replayed,
+  expired, tampered, cross-user and cross-platform callbacks are rejected.
+
+## Missing external configuration (production)
+
+The repository intentionally contains no real production URLs, credentials, or
+generated secrets. Before a production deploy, supply on the host (Render
+Environment, not in this repo):
+
+- `JWT_SECRET` and `OAUTH_STATE_SECRET` — distinct strong random secrets.
+- `TOKEN_ENCRYPTION_KEY` — existing Fernet key (comma-separated when rotating;
+  keep the old key so stored tokens remain readable). Never auto-replace it.
+- `BACKEND_URL`, `FRONTEND_URL` — the real HTTPS origins matching the provider
+  dashboards; `META_REDIRECT_URI`, `INSTAGRAM_REDIRECT_URI`,
+  `PINTEREST_REDIRECT_URI`, `THREADS_REDIRECT_URI` only if a portal requires an
+  explicit exact match.
+- `META_APP_ID` / `META_APP_SECRET` plus the per-platform client id/secret pairs
+  for LinkedIn, X, Pinterest and Threads as used.
+
+Provider dashboards and Render environment variables are not modified by this
+code; update them out of band to match the real registered callback URLs.

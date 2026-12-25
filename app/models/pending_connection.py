@@ -14,6 +14,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.crypto import EncryptedString
 from app.database import Base
 
 
@@ -29,7 +30,11 @@ class PendingConnection(Base):
 
     # The freshly-obtained (long-lived) token the chosen account will be saved
     # with. Server-side only — never sent to the browser.
-    access_token: Mapped[str] = mapped_column(Text, nullable=False)
+    access_token: Mapped[str] = mapped_column(EncryptedString, nullable=False)
+    refresh_token: Mapped[str | None] = mapped_column(EncryptedString, default=None)
+    # Raw scope string returned by the provider at token exchange, preserved
+    # through the selection step so the stored account never assumes scopes.
+    scopes: Mapped[str | None] = mapped_column(Text, default=None)
     token_expires_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
 
     # JSON list of candidate accounts (id/username/avatar/page) for the picker.

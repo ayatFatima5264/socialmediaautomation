@@ -95,6 +95,7 @@ def init_db() -> None:
     Order matters: the legacy tables are created first because the Video Studio
     migration puts foreign keys on `users`, and `users` is a create_all table.
     """
+    settings.validate_production_config()
     import app.models  # noqa: F401  (registers models)
 
     Base.metadata.create_all(bind=engine, tables=_create_all_tables())
@@ -258,14 +259,20 @@ def _run_lightweight_migrations() -> None:
                     logger.info("Marked existing users as onboarding-completed")
 
 
+_TOKEN_TABLES: dict[str, tuple[str, ...]] = {
+    "social_accounts": ("access_token", "refresh_token"),
+    "pending_connections": ("access_token", "refresh_token"),
+}
+
+
 def encrypt_existing_tokens() -> None:
     """Re-write any plaintext OAuth token in place as ciphertext. Idempotent.
 
-    Accounts connected before encryption was switched on still hold plaintext
-    tokens, and the column type only encrypts on write — so without this they
-    would stay in the clear until each user happened to reconnect. Reading and
-    writing through raw SQL is deliberate: it bypasses the `EncryptedString`
-    type, which is what makes it possible to see what is actually stored.
+    Rows written before encryption was switched on still hold plaintext tokens,
+    and the column type only encrypts on write — so without this they would stay
+    in the clear until each user happened to reconnect. Reading and writing
+    through raw SQL is deliberate: it bypasses the `EncryptedString` type, which
+    is what makes it possible to see what is actually stored.
 
     A no-op when no key is configured (nothing to encrypt with) and, after the
     first run, on every subsequent boot. Never logs a token — only how many.
@@ -276,28 +283,32 @@ def encrypt_existing_tokens() -> None:
         return
 
     inspector = inspect(engine)
-    if "social_accounts" not in set(inspector.get_table_names()):
-        return
+    tables = set(inspector.get_table_names())
 
     updated = 0
     with engine.begin() as conn:
-        rows = conn.execute(
-            text("SELECT id, access_token, refresh_token FROM social_accounts")
-        ).all()
-        for row_id, access_token, refresh_token in rows:
-            changes: dict[str, str] = {}
-            if access_token and not crypto.is_encrypted(access_token):
-                changes["access_token"] = crypto.encrypt(access_token)
-            if refresh_token and not crypto.is_encrypted(refresh_token):
-                changes["refresh_token"] = crypto.encrypt(refresh_token)
-            if not changes:
+        for table, columns in _TOKEN_TABLES.items():
+            if table not in tables:
                 continue
-            assignments = ", ".join(f"{col} = :{col}" for col in changes)
-            conn.execute(
-                text(f"UPDATE social_accounts SET {assignments} WHERE id = :id"),
-                {**changes, "id": row_id},
-            )
-            updated += 1
+            available = {col["name"] for col in inspector.get_columns(table)}
+            present = [col for col in columns if col in available]
+            if not present:
+                continue
+            select_sql = text(f"SELECT id, {', '.join(present)} FROM {table}")
+            for row in conn.execute(select_sql).mappings():
+                changes: dict[str, str] = {}
+                for col in present:
+                    value = row[col]
+                    if value and not crypto.is_encrypted(value):
+                        changes[col] = crypto.encrypt(value)
+                if not changes:
+                    continue
+                assignments = ", ".join(f"{col} = :{col}" for col in changes)
+                conn.execute(
+                    text(f"UPDATE {table} SET {assignments} WHERE id = :id"),
+                    {**changes, "id": row["id"]},
+                )
+                updated += 1
 
     if updated:
-        logger.info("Encrypted stored OAuth tokens for %d connected account(s)", updated)
+        logger.info("Encrypted stored OAuth tokens for %d row(s)", updated)

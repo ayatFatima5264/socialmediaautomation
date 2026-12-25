@@ -32,6 +32,11 @@ class LinkedInProvider(OAuthProvider):
             return PERSONAL_SCOPES + ORG_SCOPES
         return PERSONAL_SCOPES
 
+    def required_scopes_for(self, account) -> list[str]:  # type: ignore[override]
+        if str(account.account_id).startswith("org:"):
+            return ["openid", "profile", "w_member_social", *ORG_SCOPES]
+        return list(self.required_scopes)
+
     def authorize_url(self, *, state: str, code_challenge: str | None = None, intent: str | None = None) -> str:
         from urllib.parse import urlencode
         scopes = self.scopes_for_intent(intent)

@@ -55,6 +55,7 @@ from app.services.publisher.registry import _REAL_PLATFORMS
 from app.services.scheduler import scheduler_loop
 
 logging.basicConfig(level=logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @asynccontextmanager

@@ -215,7 +215,7 @@ def test_migrations_are_idempotent_on_a_second_run(migrated_url):
             ]
     finally:
         engine.dispose()
-    assert versions == ["0009"]
+    assert versions == ["0011"]
 
 
 def test_migration_moves_legacy_project_documents_into_rows(migrated_url):

@@ -1,5 +1,6 @@
 # ---------------------------------------------------------------------------
-# Render Blueprint for the Xelobot backend + managed PostgreSQL.
+# Render Blueprint for the Xelobot backend. DATABASE_URL is set in the
+# Render Dashboard (existing Neon PostgreSQL), not provisioned here.
 # Deploy: push to GitHub, then Render Dashboard → New → Blueprint → pick this repo.
 #
 # Secrets are NOT stored here. Anything marked `sync: false` must be filled in
@@ -22,11 +23,7 @@ services:
     healthCheckPath: /
     autoDeploy: true
     envVars:
-      # --- Database: auto-injected from the managed Postgres below ----------
-      - key: DATABASE_URL
-        fromDatabase:
-          name: autosocial-db
-          property: connectionString
+      # --- Database: DATABASE_URL is set in the Render Dashboard -------------
       # --- Auth: let Render generate a strong secret once -------------------
       - key: JWT_SECRET
         generateValue: true
@@ -165,8 +162,3 @@ services:
       # Optional; must match the Meta dashboard exactly.
       - key: THREADS_REDIRECT_URI
         sync: false
-
-databases:
-  - name: autosocial-db
-    plan: free          # free Postgres expires after 90 days; upgrade to basic-256mb later
-    postgresMajorVersion: "16"

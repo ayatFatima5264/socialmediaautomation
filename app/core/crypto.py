@@ -13,10 +13,11 @@ The setting accepts a comma-separated list so a key can be rotated — the first
 key encrypts, every key is tried when decrypting — which is what lets old rows
 keep working while new ones use the new key.
 
-**No key configured.** Values pass through unencrypted, exactly as they were
-stored before this module existed. That is deliberate: a deploy that has not yet
-set the variable keeps working rather than losing every connection, and local
-development and tests need no key. A one-line warning says so at startup.
+**No key configured.** In development/tests values pass through unencrypted,
+exactly as they were stored before this module existed, so local development
+needs no key. In production (ENVIRONMENT=production or Render) there is no
+plaintext fallback: startup and every attempt to store a token fail closed with
+a clear error naming TOKEN_ENCRYPTION_KEY.
 
 **Existing plaintext.** Ciphertext carries the `enc:v1:` marker, so a value
 without it is known-plaintext from before encryption was switched on and is
@@ -49,43 +50,55 @@ def _keys() -> list[str]:
     return [key.strip() for key in raw.split(",") if key.strip()]
 
 
-def _cipher():
-    """The MultiFernet built from the configured keys, or None if unconfigured.
+def validate_key() -> str | None:
+    """Return None if a usable Fernet key is configured, else an error message."""
+    keys = _keys()
+    if not keys:
+        return "TOKEN_ENCRYPTION_KEY is required in production"
+    try:
+        from cryptography.fernet import Fernet
+    except ImportError:  # pragma: no cover — cryptography is a hard requirement
+        return "cryptography is not installed — OAuth tokens cannot be encrypted"
+    try:
+        for key in keys:
+            Fernet(key.encode("utf-8"))
+    except (ValueError, TypeError):
+        return (
+            "TOKEN_ENCRYPTION_KEY is not a valid Fernet key "
+            "(expected a 32-byte urlsafe-base64 value)"
+        )
+    return None
 
-    Built once. A malformed key is reported as unconfigured rather than raised,
-    because raising here would take down every request that touches a connected
-    account — the same failure mode as no key at all, but harder to diagnose.
+
+def _cipher():
+    """The MultiFernet built from the configured keys, or None in development.
+
+    In production a missing or malformed key raises instead of falling back to
+    plaintext. In development/tests the permissive fallback stays so local runs
+    and existing encryption tests work without configuring a key.
     """
     global _fernet, _fernet_loaded
     if _fernet_loaded:
         return _fernet
 
+    problem = validate_key()
+    if problem and settings.is_production:
+        raise RuntimeError(
+            f"{problem}; refusing to store OAuth tokens in plaintext"
+        )
+
     _fernet_loaded = True
-    keys = _keys()
-    if not keys:
+    if problem:
         logger.warning(
-            "TOKEN_ENCRYPTION_KEY is not set — OAuth tokens will be stored in "
-            "plaintext. Set it to enable encryption at rest."
+            "%s — OAuth tokens will be stored in plaintext in development. "
+            "Set TOKEN_ENCRYPTION_KEY to enable encryption at rest.",
+            problem,
         )
         return None
 
-    try:
-        from cryptography.fernet import Fernet, MultiFernet
-    except ImportError:  # pragma: no cover — cryptography is a hard requirement
-        logger.error(
-            "cryptography is not installed — OAuth tokens cannot be encrypted."
-        )
-        return None
+    from cryptography.fernet import Fernet, MultiFernet
 
-    try:
-        _fernet = MultiFernet([Fernet(key.encode("utf-8")) for key in keys])
-    except (ValueError, TypeError):
-        # The key itself is never logged, only the fact that it did not parse.
-        logger.error(
-            "TOKEN_ENCRYPTION_KEY is not a valid Fernet key (expected a 32-byte "
-            "urlsafe-base64 value) — tokens will be stored in plaintext."
-        )
-        _fernet = None
+    _fernet = MultiFernet([Fernet(key.encode("utf-8")) for key in _keys()])
     return _fernet
 
 
@@ -106,7 +119,7 @@ def is_encrypted(value: str | None) -> bool:
 
 
 def encrypt(value: str | None) -> str | None:
-    """Encrypt a token for storage. Returns it unchanged if no key is set."""
+    """Encrypt a token for storage. In production, raises if no key is set."""
     if value is None or value == "":
         return value
     if is_encrypted(value):

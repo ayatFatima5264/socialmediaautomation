@@ -6,12 +6,14 @@ and the connect/refresh/disconnect rules. Routes stay thin; the rules live here.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.core.timeutils import utcnow
 from app.models.pending_connection import PendingConnection
 from app.models.social_account import SocialAccount
@@ -195,17 +197,32 @@ def start_connect(db: Session, user: User, platform: Platform, *, intent: str | 
     if platform == Platform.linkedin and intent == "organization":
         # Force consent so user can grant org scopes on reauth.
         extra_params = {"prompt": "consent"}
-    return {"authorize_url": _build_authorize_url(user, provider, intent=intent, extra_params=extra_params)}
+    return _build_authorize_url(
+        db, user, provider, intent=intent, extra_params=extra_params
+    )
 
 
-def _build_authorize_url(user: User, provider: OAuthProvider, *, intent: str | None = None, extra_params: dict | None = None) -> str:
+def _build_authorize_url(
+    db: Session,
+    user: User,
+    provider: OAuthProvider,
+    *,
+    intent: str | None = None,
+    extra_params: dict | None = None,
+) -> dict:
     code_verifier = None
     code_challenge = None
     if provider.use_pkce:
         code_verifier, code_challenge = generate_pkce_pair()
+    jti = oauth_state.new_jti()
     state = oauth_state.encode_state(
-        user_id=user.id, slug=provider.slug, code_verifier=code_verifier, intent=intent
+        user_id=user.id,
+        slug=provider.slug,
+        code_verifier=code_verifier,
+        intent=intent,
+        jti=jti,
     )
+    oauth_state.mint_nonce(db, jti=jti, user_id=user.id, slug=provider.slug)
     # LinkedIn needs intent-specific scopes.
     if hasattr(provider, 'authorize_url') and provider.slug == 'linkedin':
         url = provider.authorize_url(state=state, code_challenge=code_challenge, intent=intent)  # type: ignore[call-arg]
@@ -216,10 +233,12 @@ def _build_authorize_url(user: User, provider: OAuthProvider, *, intent: str | N
         from urllib.parse import urlencode
         sep = '&' if '?' in url else '?'
         url = f"{url}{sep}{urlencode(params)}"
-    return url
+    return {"authorize_url": url, "state_jti": jti}
 
 
-async def complete_callback(db: Session, slug: str, code: str, state: str) -> CallbackResult:
+async def complete_callback(
+    db: Session, slug: str, code: str, state: str, *, state_cookie: str | None = None
+) -> CallbackResult:
     """Handle an OAuth redirect: verify state, exchange code, connect or choose."""
     provider = provider_for_slug(slug)
     if provider is None:
@@ -236,6 +255,20 @@ async def complete_callback(db: Session, slug: str, code: str, state: str) -> Ca
     user = db.get(User, decoded["user_id"])
     if user is None:
         raise ConnectError("Unknown user for this authorization.", 400)
+
+    jti = decoded["jti"]
+    if not oauth_state.verify_state_cookie(
+        state_cookie,
+        jti=jti,
+        user_id=user.id,
+        required=settings.is_production,
+    ):
+        raise ConnectError(
+            "Authorization session does not match this browser. Please reconnect.",
+            400,
+        )
+    if not oauth_state.consume_nonce(db, jti=jti, user_id=user.id, slug=slug):
+        raise ConnectError("Invalid or expired authorization state.", 400)
 
     intent = (decoded.get("intent") or None)
     logger.info("OAuth callback: exchanging code for %s (user %s intent=%s)", slug, user.id, intent)
@@ -393,20 +426,30 @@ async def select_account(
 # --------------------------------------------------------------------------
 # Scope / re-authorization
 # --------------------------------------------------------------------------
+def granted_scopes(account: SocialAccount) -> set[str]:
+    """Parse the provider's raw granted scopes (comma and/or whitespace)."""
+    return {
+        scope.strip().lower()
+        for scope in re.split(r"[,\s]+", account.scopes or "")
+        if scope.strip()
+    }
+
+
 def missing_required_scopes(account: SocialAccount) -> list[str]:
     """Required scopes the account's stored token was NOT granted.
 
-    Compares the platform provider's `required_scopes` against the scopes we
-    recorded at connect time. An account connected before a scope became required
-    has it missing (its stored scopes are NULL or lack the entry), which is
-    exactly the reconnect case. Providers with no required_scopes never match.
+    Compares the platform provider's required scopes against the scopes the
+    provider actually returned at connect time. An account connected before a
+    scope became required has it missing (its stored scopes are NULL or lack the
+    entry), which is exactly the reconnect case. Providers with no required
+    scopes never match.
     """
     provider = get_provider(Platform(account.platform))
-    required = getattr(provider, "required_scopes", None) or []
+    required = provider.required_scopes_for(account)
     if not required:
         return []
-    granted = set((account.scopes or "").split())
-    return [scope for scope in required if scope not in granted]
+    granted = granted_scopes(account)
+    return [scope for scope in required if scope.lower() not in granted]
 
 
 def reauth_required(account: SocialAccount) -> bool:
@@ -490,13 +533,12 @@ async def refresh_account(db: Session, user: User, platform: Platform, account_i
     )
 
     # Renew the token only where the platform actually offers it. Meta's
-    # Facebook and Instagram issue a long-lived token with nothing to exchange
-    # it for; Sync used to refuse outright for them, which meant their profile —
-    # and their expiring avatar URL — could never be brought up to date.
+    # Facebook and Instagram renew the long-lived access token itself via
+    # `fb_exchange_token`, as do Threads via `th_refresh_token`.
     renewed = False
     if account.refresh_token or provider.refresh_uses_access_token:
         try:
-            # Instagram/Threads renew the long-lived access token itself.
+            # Meta/Threads renew the long-lived access token itself.
             token_arg = (
                 account.access_token
                 if provider.refresh_uses_access_token
@@ -635,8 +677,7 @@ def _upsert(
         account = SocialAccount(user_id=user.id, platform=platform.value)
 
     _apply_tokens(account, tokens)
-    provider = get_provider(platform)
-    account.scopes = tokens.raw.get("scope") or " ".join(provider.scopes) or None
+    account.scopes = pending.raw_scope(tokens)
     account.account_id = account_id
     if profile.page_id is not None:
         account.page_id = profile.page_id

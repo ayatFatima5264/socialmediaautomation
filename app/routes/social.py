@@ -17,7 +17,7 @@ envelope. The OAuth redirect leg lives in routes/oauth.py.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
@@ -35,7 +35,12 @@ from app.schemas.social_account import (
     SetDefaultBoardRequest,
     SocialAccountRead,
 )
-from app.services.social_accounts import linkedin_destinations, pinterest_boards, service
+from app.services.social_accounts import (
+    linkedin_destinations,
+    oauth_state,
+    pinterest_boards,
+    service,
+)
 from app.services.social_accounts.service import ConnectError
 
 router = APIRouter(prefix="/api/social", tags=["social-accounts"])
@@ -191,6 +196,7 @@ def get_one(
 
 @router.post("/{platform}/connect", response_model=ApiResponse)
 def connect(
+    response: Response,
     platform: Platform,
     intent: str | None = None,
     db: Session = Depends(get_db),
@@ -207,6 +213,9 @@ def connect(
         raise _handle(exc) from exc
 
     if "authorize_url" in result:
+        oauth_state.set_state_cookie(
+            response, jti=result["state_jti"], user_id=user.id
+        )
         return ApiResponse(
             success=True,
             message=f"Redirecting to {platform.value.capitalize()} to authorize…",

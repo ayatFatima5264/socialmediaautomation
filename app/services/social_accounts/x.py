@@ -22,9 +22,9 @@ class XProvider(OAuthProvider):
     scope_separator = " "
     token_auth = "basic"
     use_pkce = True
-    # Scopes whose absence should prompt the user to reconnect. media.write is
-    # newly required, so tokens minted without it need re-authorization.
-    required_scopes = ["media.write"]
+    # All five scopes are needed for full publishing: read/write tweets, identify
+    # the author, refresh the token offline, and upload images/video.
+    required_scopes = ["tweet.read", "tweet.write", "users.read", "offline.access", "media.write"]
 
     async def fetch_profile(self, tokens: OAuthTokens) -> ProfileInfo:
         data = await self._get_json(
